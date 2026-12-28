@@ -22,20 +22,31 @@ const modelStatusName = document.querySelector("#modelStatusName");
 const modelStatusDetail = document.querySelector("#modelStatusDetail");
 async function refreshModelStatus() {
   if (!modelStatusLine) return;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
-  try {
-    const response = await fetch(API_BASE_URL + "/api/health", { signal: controller.signal, cache: "no-store" });
-    const status = await response.json().catch(() => ({}));
-    if (!response.ok || !status.ok) throw new Error("Backend unavailable");
-    modelStatusLine.classList.add("is-online");
-    modelStatusName.textContent = status.configured ? "Groq cloud AI" : "AI not configured";
-    modelStatusDetail.textContent = status.configured ? "Connected · " + (status.primaryModel || "AI model") : "Server needs its API key";
-  } catch {
-    modelStatusLine.classList.remove("is-online");
-    modelStatusName.textContent = "Reconnecting…";
-    modelStatusDetail.textContent = "Chat server is not reachable";
-  } finally { clearTimeout(timeout); }
+  modelStatusName.textContent = "Waking server…";
+  modelStatusDetail.textContent = "Connecting to CodeMind";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch(API_BASE_URL + "/api/health", { signal: controller.signal, cache: "no-store" });
+      const status = await response.json().catch(() => ({}));
+      if (!response.ok || !status.ok) throw new Error("Backend unavailable");
+      modelStatusLine.classList.add("is-online");
+      modelStatusName.textContent = status.configured ? "Groq cloud AI" : "AI not configured";
+      modelStatusDetail.textContent = status.configured ? "Connected · " + (status.primaryModel || "AI model") : "Server needs its API key";
+      return;
+    } catch {
+      modelStatusLine.classList.remove("is-online");
+      if (attempt < 2) {
+        modelStatusName.textContent = "Waking server…";
+        modelStatusDetail.textContent = "Retrying connection (" + (attempt + 1) + "/2)";
+        await new Promise(resolve => setTimeout(resolve, 1800));
+      } else {
+        modelStatusName.textContent = "Server offline";
+        modelStatusDetail.textContent = "Could not connect · tap refresh to retry";
+      }
+    } finally { clearTimeout(timeout); }
+  }
 }
 refreshModelStatus();
 let currentChatId = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-" + Date.now().toString(36);
@@ -637,9 +648,20 @@ async function sendMessage(text) {
       : (useAgentMode
         ? { messages: preferenceMessages, preferences: preferenceContext, projectMemory: projectMemoryContext, ...(activeGithubRepo ? { githubRepo: activeGithubRepo } : {}), ...(webResults.length ? { webResults } : {}) }
         : { repo: activeGithubRepo, messages: preferenceMessages, editInstruction, preferences: preferenceContext, projectMemory: projectMemoryContext });
-    let response = await fetch(API_BASE_URL + endpoint, {
+    const requestOptions = {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(payload)
-    });
+    };
+    let response;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        response = await fetch(API_BASE_URL + endpoint, requestOptions);
+        break;
+      } catch (networkError) {
+        if (attempt === 2) throw networkError;
+        pending.querySelector(".typing").textContent = "Reconnecting to CodeMind…";
+        await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
+      }
+    }
     // Older Render deployments may not yet expose the structured edit route.
     // Fall back to repository-aware chat so the user can still get code help.
     let data = await response.json().catch(() => ({}));
