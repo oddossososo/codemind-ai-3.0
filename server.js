@@ -2098,7 +2098,7 @@ app.post("/api/ai", async (req, res) => {
     return res.status(400).json({ error: "Send up to 10 valid conversation messages." });
   }
   const systemContent = SYSTEM_PROMPT +
-    (context ? "\\n\\nCurrent preferences, project memory, and research context:\\n" + context : "");
+    (context ? "\n\nCurrent preferences, project memory, and research context:\n" + context : "");
   const messages = [{ role: "system", content: systemContent }, ...incomingMessages];
   try {
     const upstream = await fetch("https://g4f.space/api/auto/chat/completions", {
