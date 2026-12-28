@@ -688,7 +688,10 @@ async function sendMessage(text) {
       resizeInput();
       showChatLimitDialog(content);
     } else {
-      messages.push({ role: "assistant", content: "AI connection failed: " + error.message + "\n\nPlease try again in a moment. GitHub connection is not required for normal chat." }); saveMessages();
+      const connectionMessage = error instanceof TypeError || /failed to fetch|networkerror/i.test(error.message)
+        ? "Cannot reach the CodeMind server. The backend may be sleeping, offline, or not deployed yet. Check the server status above and try again."
+        : "AI request failed: " + error.message;
+messages.push({ role: "assistant", content: connectionMessage + "\n\nGitHub connection is not required for normal chat." }); saveMessages();
     }
   } finally {
     setBusy(false); render();
