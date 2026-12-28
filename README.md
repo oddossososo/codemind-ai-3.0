@@ -49,3 +49,7 @@ The included .env.example only contains the optional server port. Do not add or 
 ## License
 
 BSD 3-Clause. See LICENSE.
+
+## Future large-model target
+
+The planned large-model target is **250B total parameters**, using a sparse Mixture-of-Experts (MoE) design. This is a roadmap only: CodeMind does **not** currently contain or run a trained 250B model. The current browser chat model remains Qwen3.5 4B with smaller automatic fallbacks. See [the 250B model roadmap](docs/250b-model-roadmap.md) for the proposed architecture and build stages.
