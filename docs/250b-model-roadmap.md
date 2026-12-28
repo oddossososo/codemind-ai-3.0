@@ -8,23 +8,14 @@ This is an architecture target, not a trained or downloadable model. The current
 
 ## Proposed parameter budget
 
-A starting design to evaluate:
+The first implementation is in `model/architecture.py`. Its default configuration uses a 65,536-token vocabulary, width 4,096, 48 decoder layers, 64 experts per layer, top-2 routing, and expert intermediate width 6,530. It ties the output projection to the token embedding.
 
-| Component | Approximate parameters |
-|---|---:|
-| Shared transformer trunk, embeddings, output and shared layers | 10B |
-| 64 routed experts × 3.75B each | 240B |
-| Routing and auxiliary components | Included in the 250B budget |
-| **Total target** | **250B** |
-
-Use top-2 expert routing as the initial experiment. With 64 experts, only two routed experts are selected per token, alongside the shared trunk. The approximate active count is therefore much smaller than 250B; exact active parameters depend on the final layer layout.
-
-These figures are a design proposal, not measured model specifications. The final budget must be verified from the implemented tensor shapes.
+The implementation's parameter estimator reports **250,001,887,232 parameters (250.0019B)** for that configuration, including attention, routers, experts, embeddings, and normalization scales. This is a calculated architecture count, not a trained checkpoint. Only two experts are selected per token in each MoE layer, alongside the shared attention and embedding pathways.
 
 ## Build stages
 
-1. **Specification:** finalize tokenizer, context length, layer count, hidden size, expert layout, attention design, and parameter-count calculator.
-2. **Small-scale prototype:** implement the architecture at a size that can be tested affordably; verify forward pass, routing, loss, checkpoint save/load, and deterministic parameter counting.
+1. **Specification:** refine tokenizer, context length, layer count, hidden size, expert layout, attention design, and parameter-count calculator.
+2. **Small-scale prototype:** test the implementation with reduced dimensions; verify forward pass, routing, loss, checkpoint save/load, and deterministic parameter counting.
 3. **Distributed training:** add multi-GPU/multi-node training, sharded optimizer states, checkpoint resume, monitoring, and fault recovery.
 4. **Evaluation:** test coding, reasoning, instruction following, factuality, safety, and throughput against fixed benchmarks.
 5. **Serving:** deploy quantized/sharded inference on suitable accelerator infrastructure and connect it to CodeMind through a backend API.
