@@ -127,9 +127,25 @@
     if (/\b(continue|go on|tell me more|explain more|why|how so)\b/i.test(message) && priorAssistant) {
       return "Sure — the key idea is: " + priorAssistant.slice(0, 700) + "\n\nWhich part should I unpack further?";
     }
+
     if (research.length) {
-      const useful = research.slice(0, 4).filter(item => item && item.url);
-      if (useful.length) return "I found a few sources that may help:\n\n" + useful.map((item,i) => (i+1) + ". **" + String(item.title || "Source") + "**\n" + String(item.snippet || "Open the source for details.") + "\n" + item.url).join("\n\n") + "\n\nI can help compare or explain these results.";
+      const useful = research.slice(0, 5).filter(item => item && item.url);
+      if (useful.length) {
+        const terms = new Set(words(correctText(latest)));
+        const sentences = [];
+        for (const item of useful) {
+          const text = String(item.snippet || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+          for (const sentence of text.split(/(?<=[.!?])\\s+/)) {
+            const score = words(sentence).filter(word => terms.has(word)).length;
+            if (sentence.length > 35) sentences.push({ sentence, score, title: item.title, url: item.url });
+          }
+        }
+        sentences.sort((a,b) => b.score-a.score);
+        const summary = sentences.slice(0, 2).map(item => item.sentence).join(" ");
+        const citations = useful.slice(0, 4).map(item => "- [" + String(item.title || "Source") + "](" + item.url + ")");
+        return (summary ? summary + "\\n\\n" : "I found relevant search results, but their snippets do not contain enough detail for a reliable summary. ") +
+          "**Sources**\\n" + citations.join("\\n");
+      }
     }
     const ranked = examples.map(item => ({...item, score: overlap(latest, item.q)})).sort((a,b) => b.score-a.score);
     if (ranked[0]?.score > 0.28) return ranked[0].a;
