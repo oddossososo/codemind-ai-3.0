@@ -105,8 +105,9 @@ function escapeHTML(value) {
 }
 // Small safe formatter: escapes all text before adding basic code formatting.
 function formatText(value) {
-  // Escape first, then apply a small safe Markdown renderer (no raw HTML).
-  let safe = escapeHTML(String(value ?? ""));
+  // Decode common pre-escaped entities once, then escape safely before rendering.
+  let source = String(value ?? "").replace(/&(?:#39|apos);/gi, "'").replace(/&quot;/gi, '"').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&');
+  let safe = escapeHTML(source);
   const codeBlocks = [];
   safe = safe.replace(/```([\\w-]*)\\n([\\s\\S]*?)```/g, (_, lang, code) => {
     const index = codeBlocks.push('<pre><code' + (lang ? ' class="language-' + lang + '"' : '') + '>' + code.replace(/\\n$/, "") + '</code></pre>') - 1;
@@ -119,8 +120,8 @@ function formatText(value) {
     .replace(/^### (.+)$/gm, '<h3>$1</h3>')
     .replace(/^## (.+)$/gm, '<h2>$1</h2>')
     .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-    .replace(/\\*\\*(.+?)\\*\\*/g, '$1')
-    .replace(/\\*(.+?)\\*/g, '<em>$1</em>');
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^\\])\*([^*\\n]+)\*(?!\*)/g, '$1<em>$2</em>');
   safe = safe.split(/\\n\\n+/).map(block => {
     if (/^@@CODEBLOCK\\d+@@$/.test(block)) return block;
     if (/^<(h[1-6]|pre|ul|ol|blockquote)/.test(block)) return block;
