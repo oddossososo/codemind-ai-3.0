@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Small-scale CodeMind MoE trainer.
+"""Train a small, original CodeMind model from reviewed JSONL text.
 
-This is a prototype trainer for reduced configs only. It is NOT a 250B trainer:
-the current model implementation is not expert-parallel and cannot fit a 250B
-model on one device. Supply your own licensed JSONL data and tokenizer.
+This is a prototype trainer, not a 250B training system. It uses CodeMind's
+own byte tokenizer and does not load Qwen, Hugging Face model weights, or a
+third-party model tokenizer. Supply licensed, reviewed training data.
 """
 from __future__ import annotations
 import argparse
@@ -17,10 +17,10 @@ import sys
 import torch
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
-from transformers import AutoTokenizer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "model"))
 from architecture import CodeMindMoE, ModelConfig, estimate_parameters
+from tokenizer import CodeMindTokenizer, VOCAB_SIZE
 
 WEIGHTS = {
     "natural_language": 50,
@@ -29,15 +29,15 @@ WEIGHTS = {
     "geometry_dash": 20,
 }
 
+
 def load_records(path: Path):
     pools = defaultdict(list)
-    with path.open("r", encoding="utf-8") as f:
-        for line_no, line in enumerate(f, 1):
+    with path.open("r", encoding="utf-8") as handle:
+        for line_no, line in enumerate(handle, 1):
             if not line.strip():
                 continue
             row = json.loads(line)
-            category = row.get("category")
-            text = row.get("text")
+            category, text = row.get("category"), row.get("text")
             if category not in WEIGHTS or not isinstance(text, str) or not text.strip():
                 raise ValueError(f"Invalid category/text on line {line_no}")
             if not row.get("source") or not row.get("license"):
@@ -48,27 +48,29 @@ def load_records(path: Path):
         raise ValueError("No records for categories: " + ", ".join(empty))
     return pools
 
+
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--data", required=True, type=Path, help="validated JSONL file")
-    p.add_argument("--tokenizer", required=True, help="local tokenizer directory or approved HF model ID")
-    p.add_argument("--output", type=Path, default=Path("checkpoints"))
-    p.add_argument("--steps", type=int, default=1000)
-    p.add_argument("--batch-size", type=int, default=1)
-    p.add_argument("--seq-len", type=int, default=256)
-    p.add_argument("--hidden-size", type=int, default=256)
-    p.add_argument("--layers", type=int, default=2)
-    p.add_argument("--experts", type=int, default=4)
-    p.add_argument("--top-k", type=int, default=2)
-    p.add_argument("--expert-width", type=int, default=512)
-    p.add_argument("--learning-rate", type=float, default=2e-4)
-    p.add_argument("--save-every", type=int, default=100)
-    p.add_argument("--seed", type=int, default=1234)
-    args = p.parse_args()
-    if args.steps < 1 or args.batch_size < 1 or args.seq_len < 2:
-        p.error("steps/batch-size must be positive and seq-len >= 2")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", required=True, type=Path)
+    parser.add_argument("--output", type=Path, default=Path("checkpoints/codemind-small"))
+    parser.add_argument("--steps", type=int, default=1000)
+    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--seq-len", type=int, default=256)
+    parser.add_argument("--hidden-size", type=int, default=256)
+    parser.add_argument("--layers", type=int, default=2)
+    parser.add_argument("--experts", type=int, default=4)
+    parser.add_argument("--top-k", type=int, default=2)
+    parser.add_argument("--expert-width", type=int, default=512)
+    parser.add_argument("--learning-rate", type=float, default=2e-4)
+    parser.add_argument("--save-every", type=int, default=100)
+    parser.add_argument("--seed", type=int, default=1234)
+    args = parser.parse_args()
+    if args.steps < 1 or args.batch_size < 1 or args.seq_len < 4:
+        parser.error("steps/batch-size must be positive and seq-len >= 4")
     if args.hidden_size > 1024 or args.layers > 8 or args.experts > 8:
-        p.error("Prototype safety limit exceeded; use a separately engineered distributed implementation for larger runs.")
+        parser.error("Prototype safety limit exceeded; use a separately engineered distributed implementation for larger runs.")
+    if args.hidden_size % 2:
+        parser.error("hidden-size must be even")
 
     distributed = int(os.environ.get("WORLD_SIZE", "1")) > 1
     if distributed:
@@ -83,15 +85,10 @@ def main():
 
     random.seed(args.seed + rank)
     torch.manual_seed(args.seed + rank)
-    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer)
-    if tokenizer.eos_token_id is None:
-        raise ValueError("Tokenizer must define an EOS token")
-    if tokenizer.pad_token_id is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
+    tokenizer = CodeMindTokenizer()
     pools = load_records(args.data)
     config = ModelConfig(
-        vocab_size=len(tokenizer),
+        vocab_size=VOCAB_SIZE,
         hidden_size=args.hidden_size,
         num_layers=args.layers,
         num_experts=args.experts,
@@ -105,30 +102,34 @@ def main():
         model = DDP(model, device_ids=[local_rank] if device.type == "cuda" else None)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     categories = list(WEIGHTS)
-    probabilities = [WEIGHTS[c] / sum(WEIGHTS.values()) for c in categories]
+    probabilities = [WEIGHTS[name] / sum(WEIGHTS.values()) for name in categories]
     args.output.mkdir(parents=True, exist_ok=True)
+    tokenizer.save_pretrained(args.output / "tokenizer")
+
     if rank == 0:
-        print(f"Prototype parameters: {estimate_parameters(config):,}")
+        print(f"CodeMind prototype parameters: {estimate_parameters(config):,}")
+        print("Tokenizer: CodeMind UTF-8 byte tokenizer (259 tokens)")
         print("Normalized sampling:", json.dumps({k: v / sum(WEIGHTS.values()) for k, v in WEIGHTS.items()}))
 
     model.train()
     for step in range(1, args.steps + 1):
-        texts = []
+        batch_ids = []
         for _ in range(args.batch_size):
             category = random.choices(categories, weights=probabilities, k=1)[0]
-            texts.append(random.choice(pools[category]))
-        encoded = tokenizer(
-            texts, max_length=args.seq_len, truncation=True, padding="max_length",
-            return_tensors="pt",
-        )
-        input_ids = encoded["input_ids"].to(device)
+            ids = tokenizer.encode(random.choice(pools[category]))
+            ids = ids[:args.seq_len]
+            ids += [tokenizer.pad_token_id] * (args.seq_len - len(ids))
+            batch_ids.append(ids)
+        input_ids = torch.tensor(batch_ids, dtype=torch.long, device=device)
         labels = input_ids.clone()
-        labels[encoded["attention_mask"].to(device) == 0] = -100
+        labels[labels == tokenizer.pad_token_id] = -100
+
         optimizer.zero_grad(set_to_none=True)
         result = model(input_ids, labels=labels)
         result["loss"].backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
+
         if rank == 0 and (step == 1 or step % 10 == 0):
             print(f"step={step}/{args.steps} loss={result['loss'].item():.4f} router={result['router_balance_loss'].item():.4f}")
         if rank == 0 and step % args.save_every == 0:
@@ -136,14 +137,19 @@ def main():
             torch.save({
                 "step": step, "model": core.state_dict(),
                 "optimizer": optimizer.state_dict(), "config": config.__dict__,
-                "sampling_weights": WEIGHTS, "tokenizer": args.tokenizer,
+                "sampling_weights": WEIGHTS, "tokenizer": "CodeMindByteTokenizer-v1",
             }, args.output / f"checkpoint-{step:08d}.pt")
+
     if rank == 0:
         core = model.module if isinstance(model, DDP) else model
-        torch.save({"step": args.steps, "model": core.state_dict(), "config": config.__dict__},
-                   args.output / "final.pt")
+        torch.save({
+            "step": args.steps, "model": core.state_dict(),
+            "config": config.__dict__, "tokenizer": "CodeMindByteTokenizer-v1",
+        }, args.output / "final.pt")
+        print(f"Saved final checkpoint to {args.output / 'final.pt'}")
     if distributed:
         dist.destroy_process_group()
+
 
 if __name__ == "__main__":
     main()
