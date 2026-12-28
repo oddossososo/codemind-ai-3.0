@@ -110,7 +110,7 @@ function formatText(value) {
     .replace(/&(?:#39|apos);/gi, "'").replace(/&quot;/gi, '"')
     .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&")
     .replace(/\r\n?/g, "\n");
-  let safe = escapeHTML(source);
+  let safe = escapeHTML(source).replace(/&#39;/g, "'");
   const blocks = [];
   const fence = String.fromCharCode(96).repeat(3);
   safe = safe.replace(new RegExp(fence + "([a-z0-9_-]*)\\n([\\s\\S]*?)" + fence, "gi"), (_, lang, code) => {
