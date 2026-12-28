@@ -68,7 +68,7 @@
       if (right === 0 && op === "/") return "You cannot divide by zero.";
     }
     const capitals = {france:"Paris",australia:"Canberra",japan:"Tokyo",italy:"Rome",germany:"Berlin",spain:"Madrid",portugal:"Lisbon",canada:"Ottawa","united states":"Washington, D.C.",usa:"Washington, D.C.","united kingdom":"London",uk:"London",ireland:"Dublin","new zealand":"Wellington",china:"Beijing",india:"New Delhi",brazil:"Brasília",mexico:"Mexico City",egypt:"Cairo",greece:"Athens",norway:"Oslo",sweden:"Stockholm",finland:"Helsinki",denmark:"Copenhagen","south korea":"Seoul",thailand:"Bangkok",indonesia:"Jakarta",singapore:"Singapore"};
-    const capitalMatch = message.match(/(?:capital(?: city)? of|what(?:'s| is) the capital of) ([a-z ]+?)(?:\?|$)/);
+    const capitalMatch = message.match(/(?:what(?:s| is) the )?(?:cap(?:ital|tial)(?: city)? of) ([a-z ]+?)(?:\\?|$)/);
     if (capitalMatch) {
       const country = capitalMatch[1].trim();
       if (capitals[country]) return "The capital of " + country.replace(/\b\w/g, c => c.toUpperCase()) + " is " + capitals[country] + ".";
