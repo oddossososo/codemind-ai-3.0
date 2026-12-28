@@ -1,6 +1,6 @@
 # CodeMind AI 2.0
 
-A coding-focused AI workspace built with HTML, CSS, JavaScript, Node.js, Express, and Groq.
+A coding-focused AI workspace with private, on-device AI chat powered by WebLLM and Qwen2.5-Coder.
 
 ## Core capabilities
 
@@ -67,7 +67,7 @@ The backend exposes `POST /api/gd` with JSON actions `level` (numeric `id`), `se
 - Browser chat history uses localStorage; it is not cloud-synced or encrypted.
 - The live room and guest inbox currently use in-memory storage, so their messages are lost when the server restarts and are not shared across multiple server instances.
 - Do not deploy as a public multi-user service without persistent storage, authentication and isolation for private data, distributed rate limiting, and abuse protection.
-- GitHub Pages cannot run this Node.js backend. Deploy the backend to a Node.js host and configure the frontend to use its URL.
+- GitHub Pages serves the frontend and local AI chat directly. Optional server-backed features such as authenticated GitHub commits still need a separately configured backend.
 
 ## License
 
