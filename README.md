@@ -53,3 +53,8 @@ BSD 3-Clause. See LICENSE.
 ## Future large-model target
 
 The planned large-model target is **250B total parameters**, using a sparse Mixture-of-Experts (MoE) design. This is a roadmap only: CodeMind does **not** currently contain or run a trained 250B model. The current browser chat model remains Qwen3.5 4B with smaller automatic fallbacks. See [the 250B model roadmap](docs/250b-model-roadmap.md) for the proposed architecture and build stages.
+
+
+### 250B architecture implementation
+
+A PyTorch sparse-MoE decoder definition now lives in `model/architecture.py`. Its default configuration calculates to **250,001,887,232 parameters (250.0019B)**, with 64 experts and top-2 routing. This is an architecture implementation only: there are no trained 250B weights, and the browser app does not use this model yet. A reduced configuration should be used for functional tests; the full configuration requires distributed accelerator infrastructure and must not be instantiated on an ordinary computer.
