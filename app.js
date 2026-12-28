@@ -452,11 +452,12 @@ function isProjectRelatedRequest(text) {
 
 // Local browser inference through WebGPU.
 async function generateLocalAIReply(conversation, preferences, projectMemory, webResults, onProgress) {
-  if (!window.CodeMindLocalAI || typeof window.CodeMindLocalAI.generate !== "function") {
-    throw new Error("The local model loader did not load. Refresh the page and try again.");
+  const localModel = window.CodeMindLocalModel;
+  if (!localModel || typeof localModel.generate !== "function") {
+    throw new Error("The local model bootstrap did not load. Check that local-model.js is available on GitHub Pages, then refresh.");
   }
   const context = [preferences, projectMemory].filter(Boolean).join("\n\n");
-  return window.CodeMindLocalAI.generate({conversation, context, webResults, onProgress});
+  return localModel.generate({conversation, context, webResults, onProgress});
 }
 
 
