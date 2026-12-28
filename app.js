@@ -37,7 +37,8 @@ if (!activeGithubRepo) {
 let busy = false;
 let activeGithubFile = null;
 const AGENT_MODE_KEY = "codemind-agent-mode-v1";
-let agentModeEnabled = false;\nlocalStorage.setItem(AGENT_MODE_KEY, "false");
+let agentModeEnabled = false;
+localStorage.setItem(AGENT_MODE_KEY, "false");
 const agentModeButton = document.querySelector("#agentModeButton");
 function paintAgentMode() {
   if (!agentModeButton) return;
@@ -572,19 +573,19 @@ async function sendMessage(text) {
     }
     pending.querySelector(".typing").textContent = "Thinking···";
     pending.querySelector(".typing").textContent = "Loading the private, on-device coding model…";
-    const preferenceContext = getPreferenceInstruction();
-    const projectMemoryContext = getProjectMemoryContext();
+    const localPreferenceContext = getPreferenceInstruction();
+    const localProjectMemoryContext = getProjectMemoryContext();
     const localReply = await generateLocalAIReply(
       messages.slice(-10),
-      preferenceContext,
-      projectMemoryContext,
+      localPreferenceContext,
+      localProjectMemoryContext,
       webResults,
       status => { const indicator = pending.querySelector(".typing"); if (indicator) indicator.textContent = status; }
     );
-    const attachedSources = webResults.slice(0, 8)
+    const localAttachedSources = webResults.slice(0, 8)
       .map(source => ({ title: String(source.title || source.url || "Source").slice(0, 180), url: String(source.url || "") }))
       .filter(source => { try { const url = new URL(source.url); return url.protocol === "https:" || url.protocol === "http:"; } catch { return false; } });
-    messages.push({ role: "assistant", content: localReply, ...(attachedSources.length ? { sources: attachedSources } : {}) });
+    messages.push({ role: "assistant", content: localReply, ...(localAttachedSources.length ? { sources: localAttachedSources } : {}) });
     saveMessages();
     return;
     const endpoint = useAgentMode ? "/api/agent/run" : (useEditWorkflow ? "/api/github/chat-edit" : "/api/chat");
