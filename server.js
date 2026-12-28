@@ -20,7 +20,7 @@ const GITHUB_CALLBACK_URL = process.env.GITHUB_CALLBACK_URL ||
   "https://codemind-ai-l8ix.onrender.com/auth/github/callback";
 const SESSION_SECRET = process.env.GITHUB_SESSION_SECRET || GITHUB_PRIVATE_KEY;
 
-const allowedOrigins = new Set(["https://oddossosososo.github.io"]);
+const allowedOrigins = new Set(["https://oddossososo.github.io"]);
 app.use((req, res, next) => {
   const origin = req.get("Origin");
   if (allowedOrigins.has(origin)) {
@@ -2090,17 +2090,21 @@ app.post("/api/guest-inbox/reply", requireOwner, (req, res) => {
 
 
 app.post("/api/ai", async (req, res) => {
-  const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-12) : [];
-  if (!messages.length || messages.length > 12 ||
-      messages.some(item => !["system", "user", "assistant"].includes(item?.role) ||
+  const incomingMessages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-10) : [];
+  const context = typeof req.body?.context === "string" ? req.body.context.slice(0, 12000) : "";
+  if (!incomingMessages.length || incomingMessages.length > 10 ||
+      incomingMessages.some(item => !["user", "assistant"].includes(item?.role) ||
         typeof item?.content !== "string" || item.content.length > 6000)) {
-    return res.status(400).json({ error: "Send up to 12 valid chat messages." });
+    return res.status(400).json({ error: "Send up to 10 valid conversation messages." });
   }
+  const systemContent = SYSTEM_PROMPT +
+    (context ? "\\n\\nCurrent preferences, project memory, and research context:\\n" + context : "");
+  const messages = [{ role: "system", content: systemContent }, ...incomingMessages];
   try {
     const upstream = await fetch("https://g4f.space/api/auto/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "auto", messages, temperature: 0.25, stream: false }),
+      body: JSON.stringify({ model: "auto", messages, temperature: 0.2, stream: false }),
       signal: AbortSignal.timeout(55000)
     });
     const payload = await upstream.json().catch(() => ({}));
@@ -2108,7 +2112,10 @@ app.post("/api/ai", async (req, res) => {
       const detail = payload?.error?.message || payload?.error || ("Provider HTTP " + upstream.status);
       return res.status(502).json({ error: typeof detail === "string" ? detail.slice(0, 500) : "The free AI provider returned an error." });
     }
-    const reply = payload?.choices?.[0]?.message?.content;
+    const rawReply = payload?.choices?.[0]?.message?.content;
+    const reply = Array.isArray(rawReply)
+      ? rawReply.map(part => typeof part === "string" ? part : (part?.text || "")).join("")
+      : rawReply;
     if (typeof reply !== "string" || !reply.trim()) {
       return res.status(502).json({ error: "The free AI provider returned an empty response." });
     }
