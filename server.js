@@ -1022,6 +1022,48 @@ async function fetchGDBrowserLevelSearch(query) {
     }
   }
 
+  // GDBrowser's public website search route is /search/<query> (not /levels/search).
+  // Parse candidate level links from that page, then verify each ID via the level API.
+  try {
+    const pageUrl = "https://gdbrowser.com/search/" + encodeURIComponent(cleanQuery);
+    const response = await fetch(pageUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; CodeMindAI/1.0)",
+        "Accept": "text/html,application/xhtml+xml"
+      },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error("Search page HTTP " + response.status);
+    const html = await response.text();
+    const candidates = [];
+    const linkPattern = /<a\\b[^>]*href=["']\\/level\\/(\\d{1,12})\\/?["'][^>]*>([\\s\\S]*?)<\\/a>/gi;
+    for (const match of html.matchAll(linkPattern)) {
+      const id = match[1];
+      const label = match[2].replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim();
+      if (label.toLowerCase().includes(cleanQuery.toLowerCase()) && !candidates.includes(id)) candidates.push(id);
+    }
+    const verified = [];
+    for (const id of candidates.slice(0, 8)) {
+      try {
+        const level = await fetchGDBrowserLevel(id);
+        if (level && level.name.trim().toLowerCase() === cleanQuery.toLowerCase()) {
+          verified.push({
+            name: level.name,
+            id: level.id,
+            author: level.author,
+            url: level.url,
+            searchSource: "GDBrowser website search + verified level API"
+          });
+        }
+      } catch (error) {
+        failures.push("website result " + id + ": " + error.message);
+      }
+    }
+    if (verified.length) return verified;
+  } catch (error) {
+    failures.push("GDBrowser /search route: " + error.message);
+  }
+
   // Fallback: use public search indexing to discover GDBrowser level URLs,
   // then verify every candidate against GDBrowser's individual level API.
   // Search snippets alone are never treated as proof of a level ID.
