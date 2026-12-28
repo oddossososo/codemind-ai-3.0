@@ -2,7 +2,7 @@
   "name": "codemind-ai",
   "version": "2.0.0",
   "private": true,
-  "description": "CodeMind AI 2.0 — a coding-focused AI workspace powered by Groq.",
+  "description": "CodeMind AI — a coding-focused AI workspace with no-key, on-device Qwen chat.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

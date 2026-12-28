@@ -398,9 +398,11 @@ function isProjectRelatedRequest(text) {
 }
 
 // No-key local AI: runs in this browser with WebGPU; model files are cached by the browser.
+// Prefer a stronger general-reasoning model, then step down automatically for smaller GPUs.
 const LOCAL_AI_MODELS = [
-  "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC",
-  "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC"
+  { id: "Qwen3.5-4B-q4f16_1-MLC", label: "Qwen3.5 4B" },
+  { id: "Qwen3-1.7B-q4f16_1-MLC", label: "Qwen3 1.7B" },
+  { id: "Qwen3-0.6B-q4f16_1-MLC", label: "Qwen3 0.6B" }
 ];
 let localAIEnginePromise = null;
 let localAIModelInUse = "";
@@ -411,21 +413,25 @@ async function getLocalAIEngine(onProgress = () => {}) {
   if (!localAIEnginePromise) {
     localAIEnginePromise = (async () => {
       const { CreateMLCEngine } = await import("https://esm.run/@mlc-ai/web-llm");
-      try {
-        onProgress("Loading Qwen2.5-Coder 1.5B (stronger coding model)…");
-        const engine = await CreateMLCEngine(LOCAL_AI_MODELS[0], {
-          initProgressCallback: progress => onProgress(progress?.text || "Preparing the coding model…")
-        });
-        localAIModelInUse = LOCAL_AI_MODELS[0];
-        return engine;
-      } catch (primaryError) {
-        onProgress("This device could not load the larger model. Trying the lighter 0.5B model…");
-        const engine = await CreateMLCEngine(LOCAL_AI_MODELS[1], {
-          initProgressCallback: progress => onProgress(progress?.text || "Preparing the lightweight model…")
-        });
-        localAIModelInUse = LOCAL_AI_MODELS[1];
-        return engine;
+      let lastError;
+      for (let index = 0; index < LOCAL_AI_MODELS.length; index++) {
+        const model = LOCAL_AI_MODELS[index];
+        try {
+          onProgress("Loading " + model.label + (index === 0 ? " (best local model)…" : " (compatibility fallback)…"));
+          const engine = await CreateMLCEngine(model.id, {
+            initProgressCallback: progress => onProgress(progress?.text || "Preparing " + model.label + "…")
+          });
+          localAIModelInUse = model.id;
+          return engine;
+        } catch (error) {
+          lastError = error;
+          if (index < LOCAL_AI_MODELS.length - 1) {
+            onProgress(model.label + " could not start on this device. Trying the smaller model…");
+          }
+        }
       }
+      throw new Error("None of the local models could load. Check WebGPU support and available graphics memory. " +
+        (lastError?.message || ""));
     })().catch(error => {
       localAIEnginePromise = null;
       throw error;

@@ -4,14 +4,14 @@ A coding-focused AI workspace with no-key, on-device chat.
 
 ## AI chat — no account or API key
 
-CodeMind uses WebLLM to run Qwen2.5-Coder directly in the browser with WebGPU:
+CodeMind uses WebLLM to run **Qwen3.5 4B** directly in the browser with WebGPU:
 
-- Tries **Qwen2.5-Coder 1.5B** first for stronger coding answers.
-- Automatically falls back to **Qwen2.5-Coder 0.5B** on devices that cannot load the larger model.
+- Tries **Qwen3.5 4B** first for stronger reasoning and general coding help.
+- Automatically falls back to **Qwen3 1.7B**, then **Qwen3 0.6B**, if the device cannot load the larger model.
 - Downloads model files from a public model host and lets the browser cache them for later sessions.
-- Ordinary chat inference runs locally and does not require a hosted AI account or API key.
+- Ordinary chat inference runs locally; prompts are processed on the device and do not require a hosted AI account or API key.
 
-The first model load can take a while. A compatible WebGPU browser and enough available graphics memory are required. If neither model can load, use a device/browser with WebGPU support. These compact local models are less capable than large hosted frontier models, so check important code and facts.
+The first model load can take a while and downloads several gigabytes for the main model. A compatible WebGPU browser and enough available graphics memory are required. If the main model cannot load, CodeMind tries smaller models automatically. Local models are still less capable than the largest hosted frontier models, and answer quality and speed depend on the device. Check important code and facts.
 
 ## Features
 
