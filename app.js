@@ -400,9 +400,10 @@ function isProjectRelatedRequest(text) {
 // No-key local AI: runs in this browser with WebGPU; model files are cached by the browser.
 // Prefer a stronger general-reasoning model, then step down automatically for smaller GPUs.
 const LOCAL_AI_MODELS = [
-  { id: "Qwen3.5-4B-q4f16_1-MLC", label: "Qwen3.5 4B" },
+  // These IDs are registered in WebLLM's prebuilt model catalogue.
+  { id: "Qwen3-4B-q4f16_1-MLC", label: "Qwen3 4B" },
   { id: "Qwen3-1.7B-q4f16_1-MLC", label: "Qwen3 1.7B" },
-  { id: "Qwen3-0.6B-q4f16_1-MLC", label: "Qwen3 0.6B" }
+  { id: "Qwen3-0.6B-q0f16-MLC", label: "Qwen3 0.6B" }
 ];
 let localAIEnginePromise = null;
 let localAIModelInUse = "";
