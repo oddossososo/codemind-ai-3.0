@@ -1022,8 +1022,45 @@ async function fetchGDBrowserLevelSearch(query) {
     }
   }
 
+  // Fallback: use public search indexing to discover GDBrowser level URLs,
+  // then verify every candidate against GDBrowser's individual level API.
+  // Search snippets alone are never treated as proof of a level ID.
+  try {
+    const indexed = await fetchBingResults('site:gdbrowser.com/level "' + cleanQuery.replace(/"/g, "") + '"');
+    const candidates = [];
+    for (const item of indexed) {
+      let parsed;
+      try { parsed = new URL(item.url); } catch { continue; }
+      if (parsed.hostname !== "gdbrowser.com" || !/^\/level\/\d{1,12}\/?$/.test(parsed.pathname)) continue;
+      const id = parsed.pathname.match(/\/(\d{1,12})\/?$/)?.[1];
+      if (id && !candidates.includes(id)) candidates.push(id);
+    }
+    const verified = [];
+    for (const id of candidates.slice(0, 5)) {
+      try {
+        const level = await fetchGDBrowserLevel(id);
+        if (!level) continue;
+        const exact = level.name.trim().toLowerCase() === cleanQuery.toLowerCase();
+        if (exact || level.name.toLowerCase().includes(cleanQuery.toLowerCase())) {
+          verified.push({
+            name: level.name,
+            id: level.id,
+            author: level.author,
+            url: level.url,
+            searchSource: "GDBrowser level API (discovered via indexed search)"
+          });
+        }
+      } catch (error) {
+        failures.push("level " + id + ": " + error.message);
+      }
+    }
+    if (verified.length) return verified;
+  } catch (error) {
+    failures.push("indexed fallback: " + error.message);
+  }
+
   if (failures.length) {
-    throw new Error("GDBrowser search is unavailable: " + failures.join("; "));
+    throw new Error("GDBrowser search is unavailable after direct and indexed fallback: " + failures.join("; "));
   }
   return [];
 }
