@@ -12,12 +12,14 @@ import os
 import random
 from collections import defaultdict
 from pathlib import Path
+import sys
 
 import torch
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
 from transformers import AutoTokenizer
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "model"))
 from architecture import CodeMindMoE, ModelConfig, estimate_parameters
 
 WEIGHTS = {
