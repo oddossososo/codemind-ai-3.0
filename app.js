@@ -17,6 +17,27 @@ const STORAGE_KEY = "codemind-chat-v1";
 const CHATS_KEY = "codemind-chats-v1";
 const CURRENT_CHAT_KEY = "codemind-current-chat-v1";
 const API_BASE_URL = "https://codemind-ai-l8ix.onrender.com";
+const modelStatusLine = document.querySelector("#modelStatusLine");
+const modelStatusName = document.querySelector("#modelStatusName");
+const modelStatusDetail = document.querySelector("#modelStatusDetail");
+async function refreshModelStatus() {
+  if (!modelStatusLine) return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(API_BASE_URL + "/api/health", { signal: controller.signal, cache: "no-store" });
+    const status = await response.json().catch(() => ({}));
+    if (!response.ok || !status.ok) throw new Error("Backend unavailable");
+    modelStatusLine.classList.add("is-online");
+    modelStatusName.textContent = status.configured ? "Groq cloud AI" : "AI not configured";
+    modelStatusDetail.textContent = status.configured ? "Connected · " + (status.primaryModel || "AI model") : "Server needs its API key";
+  } catch {
+    modelStatusLine.classList.remove("is-online");
+    modelStatusName.textContent = "Reconnecting…";
+    modelStatusDetail.textContent = "Chat server is not reachable";
+  } finally { clearTimeout(timeout); }
+}
+refreshModelStatus();
 let currentChatId = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-" + Date.now().toString(36);
 let chats = loadChats();
 let messages = loadMessages();
