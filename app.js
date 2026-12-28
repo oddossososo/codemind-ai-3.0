@@ -20,33 +20,14 @@ const API_BASE_URL = "https://codemind-ai-l8ix.onrender.com";
 const modelStatusLine = document.querySelector("#modelStatusLine");
 const modelStatusName = document.querySelector("#modelStatusName");
 const modelStatusDetail = document.querySelector("#modelStatusDetail");
-async function refreshModelStatus() {
+function refreshModelStatus() {
   if (!modelStatusLine) return;
-  modelStatusName.textContent = "Waking server…";
-  modelStatusDetail.textContent = "Connecting to CodeMind";
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 25000);
-    try {
-      const response = await fetch(API_BASE_URL + "/api/health", { signal: controller.signal, cache: "no-store" });
-      const status = await response.json().catch(() => ({}));
-      if (!response.ok || !status.ok) throw new Error("Backend unavailable");
-      modelStatusLine.classList.add("is-online");
-      modelStatusName.textContent = status.configured ? "Groq cloud AI" : "AI not configured";
-      modelStatusDetail.textContent = status.configured ? "Connected · " + (status.primaryModel || "AI model") : "Server needs its API key";
-      return;
-    } catch {
-      modelStatusLine.classList.remove("is-online");
-      if (attempt < 2) {
-        modelStatusName.textContent = "Waking server…";
-        modelStatusDetail.textContent = "Retrying connection (" + (attempt + 1) + "/2)";
-        await new Promise(resolve => setTimeout(resolve, 1800));
-      } else {
-        modelStatusName.textContent = "Server offline";
-        modelStatusDetail.textContent = "Could not connect · tap refresh to retry";
-      }
-    } finally { clearTimeout(timeout); }
-  }
+  const supported = Boolean(navigator.gpu);
+  modelStatusLine.classList.toggle("is-online", supported);
+  modelStatusName.textContent = supported ? "Local model ready" : "WebGPU unavailable";
+  modelStatusDetail.textContent = supported
+    ? "Qwen3 · runs on this device"
+    : "Use a WebGPU-compatible browser/device";
 }
 refreshModelStatus();
 let currentChatId = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-" + Date.now().toString(36);
