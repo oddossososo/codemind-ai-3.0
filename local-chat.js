@@ -134,8 +134,8 @@
         const terms = new Set(words(correctText(latest)));
         const sentences = [];
         for (const item of useful) {
-          const text = String(item.snippet || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
-          for (const sentence of text.split(/(?<=[.!?])\\s+/)) {
+          const text = String(item.snippet || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+          for (const sentence of text.split(/(?<=[.!?])\s+/)) {
             const score = words(sentence).filter(word => terms.has(word)).length;
             if (sentence.length > 35) sentences.push({ sentence, score, title: item.title, url: item.url });
           }
@@ -143,8 +143,8 @@
         sentences.sort((a,b) => b.score-a.score);
         const summary = sentences.slice(0, 2).map(item => item.sentence).join(" ");
         const citations = useful.slice(0, 4).map(item => "- [" + String(item.title || "Source") + "](" + item.url + ")");
-        return (summary ? summary + "\\n\\n" : "I found relevant search results, but their snippets do not contain enough detail for a reliable summary. ") +
-          "**Sources**\\n" + citations.join("\\n");
+        return (summary ? summary + "\n\n" : "I found relevant search results, but their snippets do not contain enough detail for a reliable summary. ") +
+          "**Sources**\n" + citations.join("\n");
       }
     }
     const ranked = examples.map(item => ({...item, score: overlap(latest, item.q)})).sort((a,b) => b.score-a.score);
