@@ -2093,43 +2093,39 @@ app.post("/api/guest-inbox/reply", requireOwner, (req, res) => {
 app.post("/api/ai", async (req, res) => {
   const incomingMessages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-10) : [];
   const context = typeof req.body?.context === "string" ? req.body.context.slice(0, 12000) : "";
-  if (!incomingMessages.length || incomingMessages.length > 10 ||
-      incomingMessages.some(item => !["user", "assistant"].includes(item?.role) ||
-        typeof item?.content !== "string" || item.content.length > 6000)) {
+  if (!incomingMessages.length || incomingMessages.some(item =>
+    !["user", "assistant"].includes(item?.role) ||
+    typeof item?.content !== "string" || item.content.length > 6000)) {
     return res.status(400).json({ error: "Send up to 10 valid conversation messages." });
   }
-  const systemContent = SYSTEM_PROMPT +
-    (context ? "\n\nCurrent preferences, project memory, and research context:\n" + context : "");
+  if (!API_KEY) return res.status(503).json({ error: "AI service is not configured. Add GROQ_API_KEY to Render." });
+  const systemContent = SYSTEM_PROMPT + (context ? "\n\nCurrent preferences, project memory, and research context:\n" + context : "");
   const messages = [{ role: "system", content: systemContent }, ...incomingMessages];
-  try {
-    const upstream = await fetch("https://g4f.space/api/auto/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "auto", messages, temperature: 0.2, stream: false }),
-      signal: AbortSignal.timeout(55000)
-    });
-    const payload = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      const detail = payload?.error?.message || payload?.error || ("Provider HTTP " + upstream.status);
-      return res.status(502).json({ error: typeof detail === "string" ? detail.slice(0, 500) : "The free AI provider returned an error." });
-    }
-    const rawReply = payload?.choices?.[0]?.message?.content;
-    const reply = Array.isArray(rawReply)
-      ? rawReply.map(part => typeof part === "string" ? part : (part?.text || "")).join("")
-      : rawReply;
-    if (typeof reply !== "string" || !reply.trim()) {
-      return res.status(502).json({ error: "The free AI provider returned an empty response." });
-    }
-    return res.json({ reply: reply.trim(), model: payload?.model || "auto" });
-  } catch (error) {
-    console.error("Keyless AI proxy failed:", error.message);
-    return res.status(502).json({
-      error: error.name === "TimeoutError" ? "The AI provider timed out. Try again." :
-        "Could not reach the free AI provider. It may be temporarily unavailable."
-    });
+  const models = [...new Set([MODEL, FALLBACK_MODEL].filter(Boolean))];
+  let lastError = null;
+  for (const model of models) {
+    try {
+      const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 1200, stream: false }),
+        signal: AbortSignal.timeout(12000)
+      });
+      const payload = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        const detail = payload?.error?.message || payload?.error || ("Provider HTTP " + upstream.status);
+        lastError = new Error(typeof detail === "string" ? detail.slice(0, 350) : "Provider error.");
+        console.error("Groq chat model failed:", model, upstream.status, lastError.message);
+        continue;
+      }
+      const rawReply = payload?.choices?.[0]?.message?.content;
+      const reply = Array.isArray(rawReply) ? rawReply.map(part => typeof part === "string" ? part : (part?.text || "")).join("") : rawReply;
+      if (typeof reply !== "string" || !reply.trim()) { lastError = new Error("The AI provider returned an empty response."); continue; }
+      return res.json({ reply: reply.trim(), model: payload?.model || model });
+    } catch (error) { lastError = error; console.error("Groq chat request failed:", model, error.message); }
   }
+  return res.status(502).json({ error: lastError?.name === "TimeoutError" ? "Both AI model attempts timed out. Please try again." : "The AI provider could not complete the request. Check Render logs and GROQ_API_KEY." });
 });
-
 app.listen(PORT, () => {
   console.log(`CodeMind AI is running at http://localhost:${PORT}`);
 });
