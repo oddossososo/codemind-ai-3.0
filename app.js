@@ -597,32 +597,25 @@ async function sendMessage(text) {
         console.warn("CodeMind AI web search failed:", searchError.message);
       }
     }
-    pending.querySelector(".typing").textContent = "Thinking···";
-    pending.querySelector(".typing").textContent = webResults.length ? "Using knowledge and search results…" : "Thinking with local knowledge…";
-    const localPreferenceContext = getPreferenceInstruction();
-    const localProjectMemoryContext = getProjectMemoryContext();
-    const localReply = await generateLocalAIReply(
-      messages.slice(-10),
-      localPreferenceContext,
-      localProjectMemoryContext,
-      webResults,
-      status => { const indicator = pending.querySelector(".typing"); if (indicator) indicator.textContent = status; }
-    );
-    const localAttachedSources = webResults.slice(0, 8)
-      .map(source => ({ title: String(source.title || source.url || "Source").slice(0, 180), url: String(source.url || "") }))
-      .filter(source => { try { const url = new URL(source.url); return url.protocol === "https:" || url.protocol === "http:"; } catch { return false; } });
-    messages.push({ role: "assistant", content: localReply, ...(localAttachedSources.length ? { sources: localAttachedSources } : {}) });
-    saveMessages();
-    return;
-    const endpoint = useAgentMode ? "/api/agent/run" : (useEditWorkflow ? "/api/github/chat-edit" : "/api/chat");
-    const preferenceMessages = messages.slice(useEditWorkflow ? -12 : -20).map(item => ({ ...item }));
+    pending.querySelector(".typing").textContent = webResults.length ? "Preparing researched AI response…" : "Thinking…";
     const preferenceContext = getPreferenceInstruction();
     const projectMemoryContext = getProjectMemoryContext();
-    const payload = useAgentMode
-      ? { messages: preferenceMessages, preferences: preferenceContext, projectMemory: projectMemoryContext, ...(activeGithubRepo ? { githubRepo: activeGithubRepo } : {}), ...(webResults.length ? { webResults } : {}) }
-      : (useEditWorkflow
-        ? { repo: activeGithubRepo, messages: preferenceMessages, editInstruction, preferences: preferenceContext, projectMemory: projectMemoryContext }
-        : { messages: preferenceMessages, preferences: preferenceContext, projectMemory: projectMemoryContext, ...(useRepositoryContext ? { githubRepo: activeGithubRepo } : {}), ...(webResults.length ? { webResults } : {}) });
+    const searchContext = webResults.slice(0, 8).map((source, index) =>
+      "[" + (index + 1) + "] " + String(source.title || "Source").slice(0, 180) +
+      "\nURL: " + String(source.url || "").slice(0, 500) +
+      "\nSnippet: " + String(source.snippet || "").slice(0, 1400)
+    ).join("\n\n");
+    const endpoint = useAgentMode ? "/api/agent/run" :
+      (useEditWorkflow ? "/api/github/chat-edit" : (useRepositoryContext ? "/api/chat" : "/api/ai"));
+    const preferenceMessages = messages.slice(useEditWorkflow ? -12 : -10).map(item => ({ ...item }));
+    const payload = endpoint === "/api/ai"
+      ? {
+          messages: preferenceMessages.filter(item => item.role === "user" || item.role === "assistant"),
+          context: [preferenceContext, projectMemoryContext ? "Relevant project memory:\n" + projectMemoryContext : "", searchContext ? "Web research results (use as evidence and cite the supplied URLs):\n" + searchContext : ""].filter(Boolean).join("\n\n").slice(0, 12000)
+        }
+      : (useAgentMode
+        ? { messages: preferenceMessages, preferences: preferenceContext, projectMemory: projectMemoryContext, ...(activeGithubRepo ? { githubRepo: activeGithubRepo } : {}), ...(webResults.length ? { webResults } : {}) }
+        : { repo: activeGithubRepo, messages: preferenceMessages, editInstruction, preferences: preferenceContext, projectMemory: projectMemoryContext });
     let response = await fetch(API_BASE_URL + endpoint, {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(payload)
     });
