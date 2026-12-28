@@ -360,3 +360,12 @@ hr,.divider{border-color:#273451!important}
 @keyframes neonDrift{0%,100%{background-position:0% 0%,100% 0%,0% 0%}50%{background-position:18% 12%,82% 18%,100% 100%}}
 @media(prefers-reduced-motion:reduce){body{animation:none!important}*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 @media(max-width:700px){body{background-attachment:scroll!important}.sidebar{box-shadow:0 12px 40px #02040b66}}
+
+/* Flat button styling: remove gradient fills and glow shadows. */
+button,.primary-button,.primary-tool-button,.send-button,.preferences-save,.account-save,.chat-edit-approve,.image-button,.voice-button,.agent-mode-button,.custom-preference-add button,.live-room-composer button,.chat-limit-unlock{background-image:none!important;box-shadow:none!important}
+button,.primary-button,.primary-tool-button,.preferences-save,.account-save,.chat-edit-approve,.custom-preference-add button,.live-room-composer button{background-color:#252d40!important;border:1px solid #3b465e!important;color:#e8edf8!important}
+button:hover,.primary-button:hover,.primary-tool-button:hover,.preferences-save:hover,.account-save:hover,.chat-edit-approve:hover,.custom-preference-add button:hover,.live-room-composer button:hover{background-color:#303b53!important;border-color:#687a9b!important}
+.send-button{background-color:#8b83d8!important;border:1px solid #a49ce9!important;color:#101321!important}
+.send-button:hover{background-color:#a39bed!important}
+.voice-button,.agent-mode-button,.image-button{background-color:#1a2232!important;border:1px solid #39465e!important;color:#dce5f5!important}
+.voice-button.is-listening,.agent-mode-button.is-active{background-color:#34304f!important;border-color:#8d83d6!important}
