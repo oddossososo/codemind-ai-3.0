@@ -70,3 +70,38 @@ The initial training mix is configured in `training/curriculum.json`:
 - Geometry Dash knowledge: weight 20
 
 These are **sampling weights**, not percentages; they total 110 and are normalized by the future data loader. The curriculum defines pretraining, supervised fine-tuning, reasoning/tool-use training, safety fine-tuning, preference optimization, and held-out evaluation. This configuration does not start training or provide datasets/weights. Training requires licensed data and distributed accelerator infrastructure.
+
+
+## Training pipeline (prototype)
+
+The repository now includes:
+- `training/prepare_data.py`: checks JSONL records, category names, non-empty text, and source/license provenance.
+- `training/train.py`: a small-scale PyTorch trainer using the four curriculum sampling weights, AdamW, gradient clipping, periodic checkpoints, and optional PyTorch DistributedDataParallel.
+- `training/requirements.txt`: optional training dependencies.
+
+### Prepare data
+
+Create your own licensed and reviewed `training-data.jsonl`. Each line must be a JSON object with these fields:
+
+```json
+{"text":"An example training passage or instruction-response sample.","category":"natural_language","source":"Dataset name and version","license":"License identifier and permitted use"}
+```
+
+Use one of these category values: `natural_language`, `general_intelligence`, `safety_refusal`, or `geometry_dash`. Include records for all four categories. Do not put private data, credentials, or material you do not have permission to use in the dataset.
+
+Install dependencies and validate the data:
+
+```bash
+python -m pip install -r training/requirements.txt
+python training/prepare_data.py training-data.jsonl
+```
+
+### Run a small prototype
+
+```bash
+python training/train.py --data training-data.jsonl --tokenizer YOUR_TOKENIZER --steps 1000 --output checkpoints
+```
+
+For a multi-process run on a compatible multi-GPU machine, use `torchrun --nproc_per_node=NUMBER training/train.py ...`. Start with a reduced configuration and a small, reviewed dataset. Checkpoints are written to the output directory.
+
+**Important limits:** this is a prototype trainer, not a production 250B training system. The current model code has no expert-parallel sharding, memory-efficient distributed optimizer, production data streaming, or large-scale checkpoint orchestration. The script intentionally rejects larger prototype configurations. It does not download datasets, create model weights automatically, or launch training by itself. A real 250B run needs a separately engineered distributed MoE implementation, licensed datasets, and substantial accelerator infrastructure. The browser app continues to use its existing Qwen model until a trained model is safely evaluated and deployed.
