@@ -5,6 +5,21 @@
   "use strict";
 
   const clean = value => String(value || "").toLowerCase().replace(/[^a-z0-9+#.\s-]/g, " ").replace(/\s+/g, " ").trim();
+
+  const typoMap = Object.freeze({
+    ho:"hi", hllo:"hello", helllo:"hello", helo:"hello", whats:"what is",
+    captial:"capital", capitol:"capital", frnace:"france", whta:"what",
+    teh:"the", becuase:"because", recieve:"receive", definately:"definitely",
+    jsvascript:"javascript", javascrip:"javascript", pyhton:"python",
+    htlm:"html", langauge:"language", knowlege:"knowledge", seperate:"separate",
+    enviroment:"environment", responsve:"responsive", functon:"function"
+  });
+  const correctText = value => {
+    const raw = String(value || "").toLowerCase();
+    if (/^\s*ho\s*[.!?]*\s*$/.test(raw)) return "hi";
+    return raw.replace(/[a-z]+/g, word => typoMap[word] || word);
+  };
+
   const words = value => clean(value).split(" ").filter(word => word.length > 2);
   const overlap = (a, b) => {
     const left = new Set(words(a));
@@ -55,7 +70,8 @@
     const priorAssistant = history.filter(item => item && item.role === "assistant").at(-1)?.content || "";
     const context = String(options.context || "");
     const research = Array.isArray(options.webResults) ? options.webResults : [];
-    const message = clean(latest);
+    const correctedLatest = correctText(latest);
+    const message = clean(correctedLatest);
 
 
     // Quick local knowledge and arithmetic.
@@ -94,7 +110,7 @@
     const poolMatches = pool.map(item => ({ item, score: overlap(message, item.question) })).sort((a, b) => b.score - a.score);
     if (poolMatches[0]?.score >= 0.30) return poolMatches[0].item.answer;
     if (!latest) return "I'm here. What would you like to work on?";
-    if (greetings.test(latest)) return "Hey! What's up? We can chat, explore an idea, or work through some code.";
+    if (greetings.test(message)) return "Hey! What is up? 😊 We can chat, explore an idea, or work through some code.";
     if (thanks.test(latest)) return "You're welcome! What would you like to tackle next?";
     if (/^(bye|goodbye|see you|cya)[!. ]*$/i.test(latest)) return "See you! Good luck with what you're building.";
     if (identity.test(latest)) return "I'm CodeMind AI, a lightweight assistant running locally in your browser. I can chat, explain concepts, and help with common coding questions. I don't have the broad learned knowledge of a pretrained ChatGPT-sized model.";
