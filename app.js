@@ -162,7 +162,7 @@ function formatText(value) {
       continue;
     }
     const paragraph = [];
-    while (i < lines.length && lines[i].trim() && !isSpecial(lines[i])) paragraph.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !isSpecial(lines[i], i)) paragraph.push(lines[i++]);
     if (paragraph.length) output.push("<p>" + paragraph.map(inline).join("<br>") + "</p>");
   }
   return output.join("");
