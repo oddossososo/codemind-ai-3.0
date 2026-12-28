@@ -106,66 +106,67 @@ function escapeHTML(value) {
 // Small safe formatter: escapes all text before adding basic code formatting.
 function formatText(value) {
   const source = String(value ?? "")
+    .replace(/\\(?=&(?:#39|apos);)/gi, "")
     .replace(/&(?:#39|apos);/gi, "'").replace(/&quot;/gi, '"')
     .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&")
     .replace(/\r\n?/g, "\n");
   let safe = escapeHTML(source);
-  const codeBlocks = [];
+  const blocks = [];
   const fence = String.fromCharCode(96).repeat(3);
   safe = safe.replace(new RegExp(fence + "([a-z0-9_-]*)\\n([\\s\\S]*?)" + fence, "gi"), (_, lang, code) => {
-    const language = String(lang || "").replace(/[^a-z0-9_-]/gi, "");
-    const html = '<pre><code' + (language ? ' class="language-' + language + '"' : '') + '>' + code.replace(/\n$/, "") + '</code></pre>';
-    return "@@CODEBLOCK" + (codeBlocks.push(html) - 1) + "@@";
+    const cls = lang ? ' class="language-' + String(lang).replace(/[^a-z0-9_-]/gi, "") + '"' : "";
+    return "@@BLOCK" + (blocks.push("<pre><code" + cls + ">" + code.replace(/\n$/, "") + "</code></pre>") - 1) + "@@";
   });
-  const inline = (text) => {
-    const inlineCode = [];
-    const tick = String.fromCharCode(96);
-    const codePattern = new RegExp(tick + "([^" + tick + "\\n]+)" + tick, "g");
-    let out = text.replace(codePattern, (_, code) => "@@INLINECODE" + (inlineCode.push("<code>" + code + "</code>") - 1) + "@@");
-    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+  const inline = text => {
+    const codes = [], tick = String.fromCharCode(96);
+    text = text.replace(new RegExp(tick + "([^" + tick + "\\n]+)" + tick, "g"), (_, code) =>
+      "@@INLINE" + (codes.push("<code>" + code + "</code>") - 1) + "@@");
+    text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/~~(.+?)~~/g, "<del>$1</del>")
       .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
-    return out.replace(/@@INLINECODE(\d+)@@/g, (_, index) => inlineCode[Number(index)] || "");
+    return text.replace(/@@INLINE(\d+)@@/g, (_, n) => codes[Number(n)] || "");
   };
-  const lines = safe.split("\n");
-  const output = [];
-  let i = 0;
-  const isList = line => /^\s*[-*+]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line);
-  const isSpecial = line => /^@@CODEBLOCK\d+@@$/.test(line) || /^#{1,6}\s+/.test(line) || /^>\s?/.test(line) || isList(line);
-  while (i < lines.length) {
-    const line = lines[i];
-    if (!line.trim()) { i++; continue; }
-    const codeMatch = line.match(/^@@CODEBLOCK(\d+)@@$/);
-    if (codeMatch) { output.push(codeBlocks[Number(codeMatch[1])] || ""); i++; continue; }
-    const heading = line.match(/^(#{1,6})\s+(.+)$/);
-    if (heading) {
-      const level = heading[1].length;
-      output.push("<h" + level + ">" + inline(heading[2]) + "</h" + level + ">");
-      i++; continue;
-    }
-    if (/^>\s?/.test(line)) {
-      const quote = [];
-      while (i < lines.length && /^>\s?/.test(lines[i])) quote.push(lines[i++].replace(/^>\s?/, ""));
-      output.push("<blockquote>" + quote.map(inline).join("<br>") + "</blockquote>");
+  const lines = safe.split("\n"), out = [];
+  const list = line => /^\s*[-*+]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line);
+  const tableStart = n => n + 1 < lines.length && lines[n].includes("|") &&
+    /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[n + 1]);
+  const rule = line => /^(\s*[-*_]\s*){3,}$/.test(line);
+  const special = (line,n) => /^@@BLOCK\d+@@$/.test(line) || /^#{1,6}\s+/.test(line) ||
+    /^(?:>|&gt;)\s?/.test(line) || list(line) || rule(line) || tableStart(n);
+  let i=0;
+  while(i<lines.length) {
+    const line=lines[i];
+    if(!line.trim()){i++;continue;}
+    let m=line.match(/^@@BLOCK(\d+)@@$/);
+    if(m){out.push(blocks[Number(m[1])]||"");i++;continue;}
+    if(rule(line)){out.push("<hr>");i++;continue;}
+    if(tableStart(i)){
+      const cells=row=>row.trim().replace(/^\||\|$/g,"").split("|").map(x=>x.trim());
+      const heads=cells(line); i+=2; const rows=[];
+      while(i<lines.length&&lines[i].trim()&&lines[i].includes("|")) rows.push(cells(lines[i++]));
+      out.push("<table><thead><tr>"+heads.map(x=>"<th>"+inline(x)+"</th>").join("")+"</tr></thead><tbody>"+
+        rows.map(row=>"<tr>"+heads.map((_,n)=>"<td>"+inline(row[n]||"")+"</td>").join("")+"</tr>").join("")+"</tbody></table>");
       continue;
     }
-    if (isList(line)) {
-      const ordered = /^\s*\d+[.)]\s+/.test(line);
-      const tag = ordered ? "ol" : "ul";
-      const items = [];
-      while (i < lines.length && isList(lines[i]) && /^\s*\d+[.)]\s+/.test(lines[i]) === ordered) {
-        items.push("<li>" + inline(lines[i].replace(ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*+]\s+/, "")) + "</li>");
-        i++;
+    m=line.match(/^(#{1,6})\s+(.+)$/);
+    if(m){const n=m[1].length;out.push("<h"+n+">"+inline(m[2])+"</h"+n+">");i++;continue;}
+    if(/^(?:>|&gt;)\s?/.test(line)){
+      const q=[];while(i<lines.length&&/^(?:>|&gt;)\s?/.test(lines[i]))q.push(lines[i++].replace(/^(?:>|&gt;)\s?/,""));
+      out.push("<blockquote>"+q.map(inline).join("<br>")+"</blockquote>");continue;
+    }
+    if(list(line)){
+      const ordered=/^\s*\d+[.)]\s+/.test(line),tag=ordered?"ol":"ul",items=[];
+      const marker=ordered?/^\s*\d+[.)]\s+/:/^\s*[-*+]\s+/;
+      while(i<lines.length&&list(lines[i])&&/^\s*\d+[.)]\s+/.test(lines[i])===ordered){
+        items.push("<li>"+inline(lines[i].replace(marker,""))+"</li>");i++;
       }
-      output.push("<" + tag + ">" + items.join("") + "</" + tag + ">");
-      continue;
+      out.push("<"+tag+">"+items.join("")+"</"+tag+">");continue;
     }
-    const paragraph = [];
-    while (i < lines.length && lines[i].trim() && !isSpecial(lines[i], i)) paragraph.push(lines[i++]);
-    if (paragraph.length) output.push("<p>" + paragraph.map(inline).join("<br>") + "</p>");
+    const p=[];while(i<lines.length&&lines[i].trim()&&!special(lines[i],i))p.push(lines[i++]);
+    if(p.length)out.push("<p>"+p.map(inline).join("<br>")+"</p>");
   }
-  return output.join("");
+  return out.join("");
 }
 function linkifyMessageText(container) {
   if (!container) return;
