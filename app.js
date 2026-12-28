@@ -469,14 +469,13 @@ function isProjectRelatedRequest(text) {
   return /\b(my|this|the)\s+(project|repo|repository|website|web app|app|game|codebase|code|script|file|site|github)\b|\b(github repo|source code|bug in|error in|console error|stack trace|commit|deploy|deployment)\b|\b(index\.html|app\.js|server\.js|styles?\.css|stylesheet|package\.json)\b|\b(css|stylesheet|style sheet|styling)\b|\b(debug|fix|edit|change|update|add|remove|implement|refactor|repair|patch|improve|enhance|upgrade|modernize)\b.{0,70}\b(code|script|function|file|app|website|game|repo|css|style|design|ui)\b/i.test(text);
 }
 
-// Local conversational assistant: no inference API, account, or model download.
+// Local browser inference through WebGPU.
 async function generateLocalAIReply(conversation, preferences, projectMemory, webResults, onProgress) {
-  onProgress("Thinking locally…");
-  if (!window.CodeMindLocalAI || typeof window.CodeMindLocalAI.reply !== "function") {
-    throw new Error("The local chat engine did not load. Refresh the page and try again.");
+  if (!window.CodeMindLocalAI || typeof window.CodeMindLocalAI.generate !== "function") {
+    throw new Error("The local model loader did not load. Refresh the page and try again.");
   }
   const context = [preferences, projectMemory].filter(Boolean).join("\n\n");
-  return window.CodeMindLocalAI.reply({ conversation, context, webResults });
+  return window.CodeMindLocalAI.generate({conversation, context, webResults, onProgress});
 }
 
 
@@ -651,21 +650,26 @@ async function sendMessage(text) {
     const requestOptions = {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(payload)
     };
-    let response;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        response = await fetch(API_BASE_URL + endpoint, requestOptions);
-        break;
-      } catch (networkError) {
-        if (attempt === 2) throw networkError;
-        pending.querySelector(".typing").textContent = "Reconnecting to CodeMind…";
-        await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
-      }
-    }
-    // Older Render deployments may not yet expose the structured edit route.
-    // Fall back to repository-aware chat so the user can still get code help.
-    let data = await response.json().catch(() => ({}));
+    let response = null;
+    let data = {};
     let editRouteFallback = false;
+    if (endpoint === "/api/ai") {
+      data.reply = await generateLocalAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
+        message => { pending.querySelector(".typing").textContent = message || "Thinking locally…"; });
+      data.provider = "Local WebGPU";
+    } else {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          response = await fetch(API_BASE_URL + endpoint, requestOptions);
+          break;
+        } catch (networkError) {
+          if (attempt === 2) throw networkError;
+          pending.querySelector(".typing").textContent = "Reconnecting to workspace services…";
+          await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
+        }
+      }
+      data = await response.json().catch(() => ({}));
+    }
     if (useEditWorkflow && response.status === 404) {
       response = await fetch(API_BASE_URL + "/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
@@ -674,8 +678,8 @@ async function sendMessage(text) {
       data = await response.json().catch(() => ({}));
       editRouteFallback = response.ok;
     }
-    if (!response.ok) {
-      const requestError = new Error(data.error || "Backend request failed (HTTP " + response.status + ").");
+    if (response && !response.ok) {
+      const requestError = new Error(data.error || "Workspace request failed (HTTP " + response.status + ").");
       requestError.code = data.code || "";
       throw requestError;
     }
