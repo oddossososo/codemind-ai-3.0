@@ -327,3 +327,36 @@ input,textarea,select{background-color:#fff!important;color:#25314a!important;bo
 .editor-view,.github-view,.search-view,.news-view,.memory-view,.testlab-view,.scorer-view{color:#26324a}
 @media(max-width:760px){.sidebar{background:#fffffffa;box-shadow:18px 0 55px #25345220}.topbar{background:#ffffffdf}.suggestions{gap:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* CODEMIND // NEON NIGHT — dark-first visual refresh */
+:root{color-scheme:dark;--bg:#070914;--panel:#0d1222;--panel-2:#111a2d;--surface:#151d32;--line:#263452;--text:#edf3ff;--muted:#94a4c2;--accent:#a78bfa;--accent-2:#55e6d1}
+html,body{background:#070914!important;color:var(--text)!important}
+body{background:radial-gradient(ellipse at 12% 0%,#34206b55 0,transparent 38%),radial-gradient(ellipse at 92% 14%,#075e6750 0,transparent 34%),linear-gradient(145deg,#070914 0%,#0a1020 52%,#080b17 100%)!important;background-attachment:fixed!important;background-size:150% 150%,150% 150%,100% 100%!important;animation:neonDrift 28s ease-in-out infinite}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.17;background-image:linear-gradient(#91a4d00b 1px,transparent 1px),linear-gradient(90deg,#91a4d00b 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,#000,transparent 88%)}
+::selection{background:#8b5cf666;color:#fff}
+.sidebar,.side-panel,.topbar{background:#0a1020ef!important;border-color:#27324d!important;backdrop-filter:blur(22px) saturate(150%)}
+.sidebar{box-shadow:12px 0 50px #02040b55}
+.logo,.brand,.app-logo{filter:drop-shadow(0 0 13px #9b7bff66)}
+.side-link:hover,.nav-link:hover{background:linear-gradient(100deg,#8b5cf626,#55e6d10d)!important;border-color:#8e7bce66!important;color:#fff!important}
+.side-link.active,.nav-link.active{background:linear-gradient(105deg,#7654ce3b,#35c9bd18)!important;border:1px solid #a78bfa55!important;color:#f4efff!important;box-shadow:inset 3px 0 #a78bfa,0 0 24px #8b5cf61c}
+main,.main-content,.workspace,.chat-area{background:transparent!important}
+h1,h2,h3{color:#f2f5ff}h1{text-shadow:0 0 34px #9a7bff24}p,.muted,.subtitle{color:var(--muted)}
+input,textarea,select,.composer,.chat-input,.search-input-row input{background:#0b1222!important;color:#eef3ff!important;border-color:#2b3a5b!important}
+input:focus,textarea:focus,select:focus{border-color:#a78bfa!important;box-shadow:0 0 0 3px #a78bfa20,0 0 22px #8b5cf61c!important}
+button,.primary-button,.send-button,.preferences-save,.account-save{background:linear-gradient(115deg,#8b5cf6,#6d5ce7 55%,#36bfc1)!important;color:white!important;border:1px solid #b9a5ff66!important;box-shadow:0 7px 24px #7654d52b,inset 0 1px #ffffff2b}
+button:hover,.primary-button:hover,.send-button:hover,.preferences-save:hover{filter:brightness(1.13);transform:translateY(-1px);box-shadow:0 9px 30px #7654d54a}
+.tool-card,.preferences-card,.memory-note,.search-result,.agent-run-details,.custom-preferences,.testlab-output,.github-diagnostics,.scorer-result{background:linear-gradient(145deg,#111a2df2,#0b1120f5)!important;border-color:#2c3b5c!important;box-shadow:0 18px 55px #02040b35}
+.message,.chat-message,.assistant-message,.user-message,.message-bubble{border-color:#2b3b5b!important}
+.assistant-message,.message.assistant,.chat-message.assistant{background:linear-gradient(145deg,#111a2c,#0e1728)!important}
+.user-message,.message.user,.chat-message.user{background:linear-gradient(125deg,#39276b,#203b5b)!important;border-color:#7963c5!important}
+.composer,.chat-composer,.input-area{background:#0b1222ef!important;border:1px solid #344365!important;box-shadow:0 15px 50px #0008,0 0 35px #7654d51a!important;backdrop-filter:blur(18px)}
+pre,code,.code-block{background:#080d19!important;border-color:#263653!important;color:#d7e6ff}
+a{color:#8ddff0}a:hover{color:#c5f7ff}
+.badge,.status-pill,.sandbox-pill{border-color:#4c4778!important;background:#211d3b!important;color:#cfc2ff!important}
+hr,.divider{border-color:#273451!important}
+.modal,.dialog,.account-dialog,.live-room-panel,.chat-limit-dialog{background:linear-gradient(150deg,#141b30,#0b1120)!important;border-color:#3a4567!important;box-shadow:0 28px 100px #000b,0 0 45px #8b5cf622!important}
+.voice-button,.agent-mode-button{border-color:#6556a4!important;background:linear-gradient(120deg,#30234d,#142b3b)!important;color:#e9e3ff!important}
+.voice-button:hover,.agent-mode-button:hover{box-shadow:0 0 24px #9b7bff44!important}
+@keyframes neonDrift{0%,100%{background-position:0% 0%,100% 0%,0% 0%}50%{background-position:18% 12%,82% 18%,100% 100%}}
+@media(prefers-reduced-motion:reduce){body{animation:none!important}*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+@media(max-width:700px){body{background-attachment:scroll!important}.sidebar{box-shadow:0 12px 40px #02040b66}}
