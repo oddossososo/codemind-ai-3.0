@@ -74,7 +74,7 @@ def apply_rope(x: torch.Tensor, positions: torch.Tensor, theta: float) -> torch.
     angles = positions.float().unsqueeze(-1) * inv_freq
     cos, sin = angles.cos().to(x.dtype), angles.sin().to(x.dtype)
     even, odd = x[..., 0::2], x[..., 1::2]
-    rotated = torch.stack((even * cos[:, None] - odd * sin[:, None],
+    rotated = torch.stack((even * cos[None, None, :, :] - odd * sin[:, None],
                            even * sin[:, None] + odd * cos[:, None]), dim=-1)
     return rotated.flatten(-2)
 
