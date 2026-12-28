@@ -2088,6 +2088,40 @@ app.post("/api/guest-inbox/reply", requireOwner, (req, res) => {
   res.json({ ok: true });
 });
 
+
+app.post("/api/ai", async (req, res) => {
+  const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-12) : [];
+  if (!messages.length || messages.length > 12 ||
+      messages.some(item => !["system", "user", "assistant"].includes(item?.role) ||
+        typeof item?.content !== "string" || item.content.length > 6000)) {
+    return res.status(400).json({ error: "Send up to 12 valid chat messages." });
+  }
+  try {
+    const upstream = await fetch("https://g4f.space/api/auto/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "auto", messages, temperature: 0.25, stream: false }),
+      signal: AbortSignal.timeout(55000)
+    });
+    const payload = await upstream.json().catch(() => ({}));
+    if (!upstream.ok) {
+      const detail = payload?.error?.message || payload?.error || ("Provider HTTP " + upstream.status);
+      return res.status(502).json({ error: typeof detail === "string" ? detail.slice(0, 500) : "The free AI provider returned an error." });
+    }
+    const reply = payload?.choices?.[0]?.message?.content;
+    if (typeof reply !== "string" || !reply.trim()) {
+      return res.status(502).json({ error: "The free AI provider returned an empty response." });
+    }
+    return res.json({ reply: reply.trim(), model: payload?.model || "auto" });
+  } catch (error) {
+    console.error("Keyless AI proxy failed:", error.message);
+    return res.status(502).json({
+      error: error.name === "TimeoutError" ? "The AI provider timed out. Try again." :
+        "Could not reach the free AI provider. It may be temporarily unavailable."
+    });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`CodeMind AI is running at http://localhost:${PORT}`);
 });
