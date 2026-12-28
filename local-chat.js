@@ -57,6 +57,38 @@
     const research = Array.isArray(options.webResults) ? options.webResults : [];
     const message = clean(latest);
 
+
+    // Quick local knowledge and arithmetic.
+    const mathText = message.replace(/,/g, "").replace(/\b(times|multiplied by)\b/g, "*").replace(/[×x]/g, "*").replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\bdivided by\b/g, "/");
+    const mathMatch = mathText.match(/(?:what is |calculate |solve )?(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)(?:\s*[?!.])?$/);
+    if (mathMatch) {
+      const left = Number(mathMatch[1]), right = Number(mathMatch[3]), op = mathMatch[2];
+      const result = op === "+" ? left + right : op === "-" ? left - right : op === "*" ? left * right : right !== 0 ? left / right : NaN;
+      if (Number.isFinite(result)) return String(Number(result.toPrecision(12)));
+      if (right === 0 && op === "/") return "You cannot divide by zero.";
+    }
+    const capitals = {france:"Paris",australia:"Canberra",japan:"Tokyo",italy:"Rome",germany:"Berlin",spain:"Madrid",portugal:"Lisbon",canada:"Ottawa","united states":"Washington, D.C.",usa:"Washington, D.C.","united kingdom":"London",uk:"London",ireland:"Dublin","new zealand":"Wellington",china:"Beijing",india:"New Delhi",brazil:"Brasília",mexico:"Mexico City",egypt:"Cairo",greece:"Athens",norway:"Oslo",sweden:"Stockholm",finland:"Helsinki",denmark:"Copenhagen","south korea":"Seoul",thailand:"Bangkok",indonesia:"Jakarta",singapore:"Singapore"};
+    const capitalMatch = message.match(/(?:capital(?: city)? of|what(?:'s| is) the capital of) ([a-z ]+?)(?:\?|$)/);
+    if (capitalMatch) {
+      const country = capitalMatch[1].trim();
+      if (capitals[country]) return "The capital of " + country.replace(/\b\w/g, c => c.toUpperCase()) + " is " + capitals[country] + ".";
+    }
+    const quickFacts = [
+      [/\bwhat is the largest planet\b/, "Jupiter is the largest planet in our Solar System."],
+      [/\bwhat planet do we live on\b|\bwhich planet is earth\b/, "We live on Earth, the third planet from the Sun."],
+      [/\bhow many continents\b/, "A commonly taught model has seven continents: Africa, Antarctica, Asia, Europe, North America, Australia, and South America."],
+      [/\bhow many days in a leap year\b/, "A leap year has 366 days."],
+      [/\bwho wrote romeo and juliet\b/, "William Shakespeare wrote Romeo and Juliet."],
+      [/\bwhat is the speed of light\b/, "In a vacuum, light travels at 299,792,458 metres per second, about 300,000 km/s."],
+      [/\bwhat is photosynthesis\b/, "Photosynthesis is how plants use light energy to turn water and carbon dioxide into sugars, releasing oxygen."],
+      [/\bwhat is gravity\b/, "Gravity is the attraction between objects with mass. Earth's gravity pulls objects towards the planet's centre."],
+      [/\bwhat is the boiling point of water\b/, "Pure water boils at 100°C at standard atmospheric pressure; the temperature changes with pressure."],
+      [/\bwho was the first person on the moon\b/, "Neil Armstrong was the first person to walk on the Moon, during Apollo 11 in 1969."],
+      [/\bwhat is the sun\b/, "The Sun is a star at the centre of our Solar System."],
+      [/\bwhat is an atom\b/, "An atom is a basic unit of matter, with a nucleus of protons and usually neutrons, surrounded by electrons."]
+    ];
+    for (const [pattern, answer] of quickFacts) if (pattern.test(message)) return answer;
+
     if (!latest) return "I'm here. What would you like to work on?";
     if (greetings.test(latest)) return "Hey! What's up? We can chat, explore an idea, or work through some code.";
     if (thanks.test(latest)) return "You're welcome! What would you like to tackle next?";
