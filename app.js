@@ -105,29 +105,67 @@ function escapeHTML(value) {
 }
 // Small safe formatter: escapes all text before adding basic code formatting.
 function formatText(value) {
-  // Decode common pre-escaped entities once, then escape safely before rendering.
-  let source = String(value ?? "").replace(/&(?:#39|apos);/gi, "'").replace(/&quot;/gi, '"').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&');
+  const source = String(value ?? "")
+    .replace(/&(?:#39|apos);/gi, "'").replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&")
+    .replace(/\r\n?/g, "\n");
   let safe = escapeHTML(source);
   const codeBlocks = [];
-  safe = safe.replace(/```([\\w-]*)\\n([\\s\\S]*?)```/g, (_, lang, code) => {
-    const index = codeBlocks.push('<pre><code' + (lang ? ' class="language-' + lang + '"' : '') + '>' + code.replace(/\\n$/, "") + '</code></pre>') - 1;
-    return "@@CODEBLOCK" + index + "@@";
+  const fence = String.fromCharCode(96).repeat(3);
+  safe = safe.replace(new RegExp(fence + "([a-z0-9_-]*)\\n([\\s\\S]*?)" + fence, "gi"), (_, lang, code) => {
+    const language = String(lang || "").replace(/[^a-z0-9_-]/gi, "");
+    const html = '<pre><code' + (language ? ' class="language-' + language + '"' : '') + '>' + code.replace(/\n$/, "") + '</code></pre>';
+    return "@@CODEBLOCK" + (codeBlocks.push(html) - 1) + "@@";
   });
-  safe = safe.replace(/`([^`\\n]+)`/g, '<code>$1</code>');
-  safe = safe.replace(/^###### (.+)$/gm, '<h6>$1</h6>')
-    .replace(/^##### (.+)$/gm, '<h5>$1</h5>')
-    .replace(/^#### (.+)$/gm, '<h4>$1</h4>')
-    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
-    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
-    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^\\])\*([^*\\n]+)\*(?!\*)/g, '$1<em>$2</em>');
-  safe = safe.split(/\\n\\n+/).map(block => {
-    if (/^@@CODEBLOCK\\d+@@$/.test(block)) return block;
-    if (/^<(h[1-6]|pre|ul|ol|blockquote)/.test(block)) return block;
-    return '<p>' + block.replace(/\\n/g, '<br>') + '</p>';
-  }).join("");
-  return safe.replace(/@@CODEBLOCK(\\d+)@@/g, (_, index) => codeBlocks[Number(index)] || "");
+  const inline = (text) => {
+    const inlineCode = [];
+    const tick = String.fromCharCode(96);
+    const codePattern = new RegExp(tick + "([^" + tick + "\\n]+)" + tick, "g");
+    let out = text.replace(codePattern, (_, code) => "@@INLINECODE" + (inlineCode.push("<code>" + code + "</code>") - 1) + "@@");
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/~~(.+?)~~/g, "<del>$1</del>")
+      .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+    return out.replace(/@@INLINECODE(\d+)@@/g, (_, index) => inlineCode[Number(index)] || "");
+  };
+  const lines = safe.split("\n");
+  const output = [];
+  let i = 0;
+  const isList = line => /^\s*[-*+]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line);
+  const isSpecial = line => /^@@CODEBLOCK\d+@@$/.test(line) || /^#{1,6}\s+/.test(line) || /^>\s?/.test(line) || isList(line);
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    const codeMatch = line.match(/^@@CODEBLOCK(\d+)@@$/);
+    if (codeMatch) { output.push(codeBlocks[Number(codeMatch[1])] || ""); i++; continue; }
+    const heading = line.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      const level = heading[1].length;
+      output.push("<h" + level + ">" + inline(heading[2]) + "</h" + level + ">");
+      i++; continue;
+    }
+    if (/^>\s?/.test(line)) {
+      const quote = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) quote.push(lines[i++].replace(/^>\s?/, ""));
+      output.push("<blockquote>" + quote.map(inline).join("<br>") + "</blockquote>");
+      continue;
+    }
+    if (isList(line)) {
+      const ordered = /^\s*\d+[.)]\s+/.test(line);
+      const tag = ordered ? "ol" : "ul";
+      const items = [];
+      while (i < lines.length && isList(lines[i]) && /^\s*\d+[.)]\s+/.test(lines[i]) === ordered) {
+        items.push("<li>" + inline(lines[i].replace(ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*+]\s+/, "")) + "</li>");
+        i++;
+      }
+      output.push("<" + tag + ">" + items.join("") + "</" + tag + ">");
+      continue;
+    }
+    const paragraph = [];
+    while (i < lines.length && lines[i].trim() && !isSpecial(lines[i])) paragraph.push(lines[i++]);
+    if (paragraph.length) output.push("<p>" + paragraph.map(inline).join("<br>") + "</p>");
+  }
+  return output.join("");
 }
 function linkifyMessageText(container) {
   if (!container) return;
