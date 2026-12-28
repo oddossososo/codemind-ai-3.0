@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b12">
+  <meta name="description" content="CodeMind AI — a focused AI workspace for thinking, building, and debugging.">
+  <title>CodeMind AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/" aria-label="CodeMind AI home">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span>CodeMind AI<span class="brand-ai">.AI</span></span>
+      </a>
+      <button class="new-chat" id="newChat"><span>＋</span> New chat <kbd>⌘ K</kbd></button>
+      <div class="side-label">WORKSPACE</div>
+      <button class="side-link active" id="chatButton" data-workspace-tab="chat"><span class="side-icon">◈</span> Chat</button>
+      <button class="side-link" id="editorButton" data-workspace-tab="editor"><span class="side-icon">⌘</span> Code editor</button>
+      <button class="side-link" id="githubButton" data-workspace-tab="github"><span class="side-icon">⑂</span> GitHub</button>
+      <button class="side-link" id="searchButton" data-workspace-tab="search"><span class="side-icon">⌕</span> Smart search</button>
+      <button class="side-link" id="newsButton" data-workspace-tab="news"><span class="side-icon">▤</span> News <span class="news-new">NEW</span></button>
+      <button class="side-link" id="memoryButton" data-workspace-tab="memory"><span class="side-icon">⌁</span> Project memory <span class="soon">LOCAL</span></button>
+      <button class="side-link" id="testLabButton" data-workspace-tab="testlab"><span class="side-icon">▶</span> Test lab <span class="soon">SAFE</span></button>
+      <button class="side-link" id="scorerButton" data-workspace-tab="scorer"><span class="side-icon">◎</span> Scorer</button>
+      <button class="side-link" id="preferencesButton" data-workspace-tab="preferences"><span class="side-icon">⚙</span> Preferences</button>
+      <button class="side-link" id="guestInboxButton"><span class="side-icon">◉</span> Live chat</button>
+      <div class="side-bottom">
+        <div class="model-card">
+          <div class="status-line"><span class="status-dot"></span> MODEL CONNECTION</div>
+          <strong>GPT-OSS 120B</strong>
+          <span class="muted">Powered by Groq · server-side</span>
+        </div>
+        <div class="profile">
+          <div class="avatar">G</div>
+          <div><strong>CodeMind AI</strong><span>Personal workspace</span></div>
+          <span class="profile-menu">···</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+        <div class="breadcrumb">Workspace <span>/</span> <strong>New conversation</strong></div>
+        <div class="top-actions"><select id="activeRepoSelect" class="active-repo-select" aria-label="Connected GitHub repository" title="Paste a GitHub repository URL in chat to connect automatically"><option value="">No repository selected</option></select><span class="private-pill"><i></i> LOCAL HISTORY</span><button class="icon-button" id="clearChat" title="Clear conversation">↺</button></div>
+      </header>
+
+      <section class="preferences-view" id="preferencesView" hidden>
+        <div class="preferences-heading"><div class="eyebrow"><span></span> WORKSPACE SETTINGS</div><h1>Your <em>preferences.</em></h1><p>Choose how CodeMind AI responds. Settings are saved in this browser.</p></div>
+        <div class="preferences-card">
+          <label for="prefSkill">Coding experience</label><select id="prefSkill"><option value="beginner">Beginner — explain things simply</option><option value="intermediate">Intermediate — balanced detail</option><option value="advanced">Advanced — technical detail</option></select>
+          <div class="preferences-toggle kid-friendly-toggle"><div><strong>Kid-friendly mode</strong><p>Use age-appropriate explanations, friendly wording, and avoid mature themes or unsafe suggestions.</p></div><input id="prefKidFriendly" type="checkbox" aria-label="Enable kid-friendly mode"></div>
+          <label for="prefLength">Response length</label><select id="prefLength"><option value="concise">Concise</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option></select>
+          <label for="prefStyle">Coding style</label><select id="prefStyle"><option value="explain">Explain code step by step</option><option value="code-first">Code first, short explanation</option><option value="debug">Diagnose first, then fix</option></select>
+          <div class="preferences-toggle"><div><strong>Game modding & security learning</strong><p>Support authorised game mods, browser-console experiments, CTFs and security testing.</p></div><input id="prefHacks" type="checkbox" checked></div>
+          <div class="custom-preferences">
+            <div class="custom-preferences-heading"><strong>Your custom preferences</strong><span>CREATE YOUR OWN RULES</span></div>
+            <p>Add instructions you want CodeMind AI to follow, then switch each one on or off.</p>
+            <div class="custom-preference-add"><input id="customPreferenceInput" maxlength="2000" placeholder="e.g. Always give JavaScript examples" aria-label="New custom preference"><button id="addCustomPreference" type="button">＋ Add</button></div>
+            <div id="customPreferencesList" class="custom-preferences-list"><div class="custom-preferences-empty">No custom preferences yet.</div></div>
+          </div>
+          <p class="preferences-note">These preferences guide answers; they don't grant access to accounts or systems. Only test systems you own or have permission to assess.</p>
+          <button class="preferences-save" id="savePreferences" type="button">Save preferences</button>
+        </div>
+      </section>
+
+      <section class="tool-view editor-view" id="editorView" hidden>
+        <div class="tool-heading"><div class="eyebrow"><span></span> CODE WORKSPACE</div><h1>Code <em>editor.</em></h1><p>Edit local drafts or open a text file from your connected GitHub repository.</p></div>
+        <div class="tool-card editor-card">
+          <div class="tool-toolbar"><select id="editorLanguage" aria-label="Editor language"><option value="javascript">JavaScript</option><option value="html">HTML</option><option value="css">CSS</option><option value="json">JSON</option><option value="python">Python</option><option value="text">Plain text</option></select><input id="editorPath" placeholder="GitHub file path, e.g. app.js" aria-label="GitHub file path"><button id="openEditorFile" type="button">Open file</button></div>
+          <div class="editor-status" id="editorStatus">Local draft · not connected to a file</div>
+          <textarea id="editorCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor" placeholder="// Start writing code here"></textarea>
+          <div class="tool-actions"><button id="saveEditorLocal" type="button">Save draft</button><button id="sendEditorChat" type="button">Ask CodeMind</button><button id="saveEditorGithub" class="primary-tool-button" type="button">Review & save to GitHub</button></div>
+          <p class="tool-footnote">GitHub changes require an explicit confirmation. Local drafts stay in this browser.</p>
+        </div>
+      </section>
+      <section class="tool-view github-view" id="githubView" hidden>
+        <div class="tool-heading"><div class="eyebrow"><span></span> REPOSITORY INTELLIGENCE</div><h1>GitHub <em>workspace.</em></h1><p>Inspect connected repositories, check integration permissions, and open source files.</p></div>
+        <div class="tool-card github-card">
+          <div class="tool-card-top"><div><span class="tool-kicker">CONNECTION</span><h2 id="githubConnectionTitle">Checking GitHub…</h2><p id="githubConnectionText">Your repository connection status will appear here.</p></div><button id="connectGithub" type="button" class="primary-tool-button">Connect GitHub</button></div>
+          <div class="tool-actions"><button id="refreshGithub" type="button">Refresh repositories</button><button id="runGithubDiagnostics" type="button">Run diagnostics</button></div>
+          <div class="github-metrics" id="githubMetrics"><div><span>Selected repository</span><strong id="githubSelectedRepo">None</strong></div><div><span>Accessible repositories</span><strong id="githubRepoCount">—</strong></div><div><span>Contents permission</span><strong id="githubContentsPermission">—</strong></div></div>
+          <pre class="github-diagnostics" id="githubDiagnostics" aria-live="polite">Connect GitHub to inspect the integration.</pre>
+          <div class="github-open-file"><input id="githubFilePath" placeholder="Path to a file, e.g. index.html" aria-label="File path to open"><button id="githubOpenFile" type="button">Open in editor</button></div>
+        </div>
+      </section>
+      <section class="tool-view search-view" id="searchView" hidden>
+        <div class="tool-heading"><div class="eyebrow"><span></span> WEB DISCOVERY</div><h1>Smart <em>search.</em></h1><p>Search the web using CodeMind AI's existing multi-source search service.</p></div>
+        <form class="tool-card search-card" id="smartSearchForm"><div class="search-input-row"><input id="smartSearchInput" maxlength="240" placeholder="Search documentation, errors, libraries, or ideas…" aria-label="Search query" required><button class="primary-tool-button" id="smartSearchSubmit" type="submit">Search</button></div><div class="search-status" id="smartSearchStatus">Search results will appear here.</div><div class="search-results" id="smartSearchResults"></div></form>
+      </section>
+      <section class="tool-view memory-view" id="memoryView" hidden>
+        <div class="tool-heading"><div class="eyebrow"><span></span> LOCAL PROJECT NOTES</div><h1>Project <em>memory.</em></h1><p>Save architecture notes, decisions, snippets, and reminders in this browser.</p></div>
+        <div class="tool-card memory-card"><form id="memoryNoteForm"><input id="memoryNoteTitle" maxlength="100" placeholder="Note title" aria-label="Note title" required><textarea id="memoryNoteBody" maxlength="5000" rows="5" placeholder="Write a project decision, architecture note, TODO, or useful snippet…" aria-label="Note content" required></textarea><div class="memory-form-footer"><span id="memoryProjectLabel">General workspace</span><button class="primary-tool-button" type="submit">Save note</button></div></form><div class="memory-list-heading"><h2>Saved notes</h2><input id="memoryFilter" placeholder="Filter notes…" aria-label="Filter saved notes"></div><div class="memory-list" id="memoryList"></div><p class="tool-footnote">Memory is stored locally in this browser. It is not synced to the backend or shared across devices.</p></div>
+      </section>
+      <section class="tool-view testlab-view" id="testLabView" hidden>
+        <div class="tool-heading"><div class="eyebrow"><span></span> ISOLATED JAVASCRIPT RUNNER</div><h1>Test <em>lab.</em></h1><p>Run small JavaScript experiments in a disposable worker, separate from the CodeMind page.</p></div>
+        <div class="tool-card testlab-card"><div class="testlab-toolbar"><span class="tool-kicker">JAVASCRIPT SANDBOX</span><span class="sandbox-pill">NO DOM · COMMON NETWORK APIS BLOCKED · 3.5S LIMIT</span></div><textarea id="testLabCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Test lab JavaScript code">const numbers = [4, 8, 15, 16, 23, 42];
+console.log("Numbers:", numbers);
+console.log("Total:", numbers.reduce((sum, number) => sum + number, 0));</textarea><div class="tool-actions"><button id="runTestLab" class="primary-tool-button" type="button">▶ Run code</button><button id="clearTestLab" type="button">Clear output</button></div><div class="testlab-output-head"><strong>Console output</strong><span id="testLabStatus">Ready</span></div><pre class="testlab-output" id="testLabOutput" aria-live="polite">Your output will appear here.</pre></div>
+      </section>
+      <section class="tool-view scorer-view" id="scorerView" hidden>
+        <div class="tool-heading"><div class="eyebrow"><span></span> CODEMIND EVALUATION ENGINE</div><h1>Submission <em>scorer.</em></h1><p>Manually evaluate work you submit. CodeMind also checks its own chat answers automatically before returning them.</p></div>
+        <form class="tool-card scorer-card" id="scorerForm">
+          <label for="scorerCategory">What are you scoring?</label>
+          <select id="scorerCategory"><option value="auto">Auto-detect</option><option value="coding">Code / programming</option><option value="geometry_dash">Geometry Dash</option><option value="general">General writing / other</option></select>
+          <label for="scorerSubmission">Your submission</label>
+          <textarea id="scorerSubmission" maxlength="24000" rows="12" placeholder="Paste your code, level design, essay, or project description…" required></textarea>
+          <label for="scorerReference">Reference material (optional)</label>
+          <textarea id="scorerReference" maxlength="20000" rows="4" placeholder="Paste expected behaviour, source notes, assignment requirements, or a reference knowledge base…"></textarea>
+          <label for="scorerRubric">Custom rubric (optional)</label>
+          <textarea id="scorerRubric" maxlength="5000" rows="3" placeholder="Add your own marking criteria…"></textarea>
+          <div class="scorer-footer"><span>JSON-backed evaluation · no code execution</span><button class="primary-tool-button" id="scorerSubmit" type="submit">◎ Score submission</button></div>
+          <p class="scorer-status" id="scorerStatus" aria-live="polite">Ready to evaluate.</p>
+          <div class="scorer-result" id="scorerResult" hidden></div>
+        </form>
+      </section>
+      <section class="news-view" id="newsView" hidden>
+        <div class="news-heading">
+          <div class="eyebrow"><span></span> CODEMIND AI UPDATES</div>
+          <h1>Latest <em>news.</em></h1>
+          <p>Announcements and updates from the CodeMind AI workspace.</p>
+        </div>
+        <article class="news-feature">
+          <div class="news-meta"><span class="news-tag">BETA TEAM</span><time datetime="2026-11-01">NOVEMBER 1, 2026</time></div>
+          <h2>Meet our beta tester: RashWasTaken</h2>
+          <p>We're welcoming <strong>RashWasTaken</strong> as a CodeMind AI beta tester. They'll help explore the workspace, try new features, and share feedback as CodeMind AI develops.</p>
+          <div class="news-byline">CODEMIND AI TEAM <span>·</span> BETA ANNOUNCEMENT</div>
+        </article>
+      </section>
+      <section class="chat-area" id="chatArea">
+        <div class="welcome" id="welcome">
+          <div class="eyebrow"><span></span> YOUR CODING PARTNER</div>
+          <h1>Think it.<br><em>Build it.</em></h1>
+          <p class="welcome-copy">A focused space to explore ideas, solve bugs, and turn<br class="desktop-only"> complicated problems into working code.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Help me plan a clean JavaScript project structure."><span>⌘</span><b>Plan a project</b><small>Structure an idea from scratch</small><i>↗</i></button>
+            <button class="suggestion" data-prompt="Explain how JavaScript async and await work, with a simple example."><span>⌁</span><b>Learn a concept</b><small>Understand code step by step</small><i>↗</i></button>
+            <button class="suggestion" data-prompt="Help me debug this code. I'll paste it next."><span>⌕</span><b>Debug code</b><small>Find and fix tricky errors</small><i>↗</i></button>
+            <button class="suggestion" data-prompt="Give me three useful features to add to my coding project."><span>✳</span><b>Explore an idea</b><small>Turn a thought into a feature</small><i>↗</i></button>
+          </div>
+        </div>
+        <div class="messages" id="messages" aria-live="polite"></div>
+      </section>
+
+      <section class="composer-wrap">
+        <form class="composer" id="chatForm">
+          <textarea id="messageInput" rows="1" placeholder="Ask CodeMind AI anything — or paste a GitHub repository link..." aria-label="Message CodeMind AI"></textarea>
+          <div class="composer-footer">
+            <div class="composer-tools">
+              <button class="agent-mode-button" id="agentModeButton" type="button" aria-pressed="false">✦ Agent mode</button>
+              <button class="image-button" id="imageButton" type="button" title="Generate an image from your prompt">✧ Imagine</button>
+              <button class="voice-button" id="voiceButton" type="button" aria-pressed="false" title="Start voice typing"><span class="voice-icon" aria-hidden="true">●</span><span id="voiceButtonLabel">Voice</span></button>
+              <span class="voice-status" id="voiceStatus" role="status" aria-live="polite">VOICE READY</span>
+              <span class="composer-hint"><span>↵</span> to send <span class="hint-divider">·</span> <kbd>Shift + ↵</kbd> for new line</span>
+            </div>
+            <button class="send-button" id="sendButton" type="submit" aria-label="Send message"><span>↑</span></button>
+          </div>
+        </form>
+        <p class="disclaimer">CodeMind AI can make mistakes. Review important code before using it.</p>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
