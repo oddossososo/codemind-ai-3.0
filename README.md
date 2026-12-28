@@ -58,3 +58,15 @@ The planned large-model target is **250B total parameters**, using a sparse Mixt
 ### 250B architecture implementation
 
 A PyTorch sparse-MoE decoder definition now lives in `model/architecture.py`. Its default configuration calculates to **250,001,887,232 parameters (250.0019B)**, with 64 experts and top-2 routing. This is an architecture implementation only: there are no trained 250B weights, and the browser app does not use this model yet. A reduced configuration should be used for functional tests; the full configuration requires distributed accelerator infrastructure and must not be instantiated on an ordinary computer.
+
+
+### Training curriculum
+
+The initial training mix is configured in `training/curriculum.json`:
+
+- Natural language: weight 50
+- General intelligence (including coding, maths, science and reasoning): weight 30
+- Safety and appropriate refusals: weight 10
+- Geometry Dash knowledge: weight 20
+
+These are **sampling weights**, not percentages; they total 110 and are normalized by the future data loader. The curriculum defines pretraining, supervised fine-tuning, reasoning/tool-use training, safety fine-tuning, preference optimization, and held-out evaluation. This configuration does not start training or provide datasets/weights. Training requires licensed data and distributed accelerator infrastructure.
