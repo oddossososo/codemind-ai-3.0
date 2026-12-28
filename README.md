@@ -72,11 +72,14 @@ The initial training mix is configured in `training/curriculum.json`:
 These are **sampling weights**, not percentages; they total 110 and are normalized by the future data loader. The curriculum defines pretraining, supervised fine-tuning, reasoning/tool-use training, safety fine-tuning, preference optimization, and held-out evaluation. This configuration does not start training or provide datasets/weights. Training requires licensed data and distributed accelerator infrastructure.
 
 
-## Training pipeline (prototype)
+## Original CodeMind model (prototype)
+
+The repository includes an original small-model architecture and a CodeMind-owned UTF-8 byte tokenizer. The prototype trainer no longer imports Qwen or a Hugging Face tokenizer. It can create CodeMind checkpoints from a reviewed dataset. **No trained CodeMind checkpoint or training dataset is currently included, and the website still uses its temporary Qwen browser model until an original checkpoint and a compatible browser inference runtime are built and tested.** Do not describe the original model as trained or deployed yet.
 
 The repository now includes:
 - `training/prepare_data.py`: checks JSONL records, category names, non-empty text, and source/license provenance.
-- `training/train.py`: a small-scale PyTorch trainer using the four curriculum sampling weights, AdamW, gradient clipping, periodic checkpoints, and optional PyTorch DistributedDataParallel.
+- `model/tokenizer.py`: CodeMind's own fixed-vocabulary UTF-8 byte tokenizer (259 token IDs), with no dependency on a third-party model tokenizer.
+- `training/train.py`: a small-scale PyTorch trainer using the CodeMind tokenizer, four curriculum sampling weights, AdamW, gradient clipping, periodic checkpoints, and optional PyTorch DistributedDataParallel.
 - `training/requirements.txt`: optional training dependencies.
 
 ### Prepare data
@@ -99,7 +102,7 @@ python training/prepare_data.py training-data.jsonl
 ### Run a small prototype
 
 ```bash
-python training/train.py --data training-data.jsonl --tokenizer YOUR_TOKENIZER --steps 1000 --output checkpoints
+python training/train.py --data training-data.jsonl --steps 1000 --output checkpoints/codemind-small
 ```
 
 For a multi-process run on a compatible multi-GPU machine, use `torchrun --nproc_per_node=NUMBER training/train.py ...`. Start with a reduced configuration and a small, reviewed dataset. Checkpoints are written to the output directory.
