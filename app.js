@@ -398,8 +398,12 @@ function isProjectRelatedRequest(text) {
 }
 
 // No-key local AI: runs in this browser with WebGPU; model files are cached by the browser.
-const LOCAL_AI_MODEL = "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC";
+const LOCAL_AI_MODELS = [
+  "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC",
+  "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC"
+];
 let localAIEnginePromise = null;
+let localAIModelInUse = "";
 async function getLocalAIEngine(onProgress = () => {}) {
   if (!("gpu" in navigator)) {
     throw new Error("This browser does not support WebGPU. Try an up-to-date Chrome or Edge browser on a device with GPU acceleration.");
@@ -407,9 +411,21 @@ async function getLocalAIEngine(onProgress = () => {}) {
   if (!localAIEnginePromise) {
     localAIEnginePromise = (async () => {
       const { CreateMLCEngine } = await import("https://esm.run/@mlc-ai/web-llm");
-      return CreateMLCEngine(LOCAL_AI_MODEL, {
-        initProgressCallback: progress => onProgress(progress?.text || "Preparing the local AI model…")
-      });
+      try {
+        onProgress("Loading Qwen2.5-Coder 1.5B (stronger coding model)…");
+        const engine = await CreateMLCEngine(LOCAL_AI_MODELS[0], {
+          initProgressCallback: progress => onProgress(progress?.text || "Preparing the coding model…")
+        });
+        localAIModelInUse = LOCAL_AI_MODELS[0];
+        return engine;
+      } catch (primaryError) {
+        onProgress("This device could not load the larger model. Trying the lighter 0.5B model…");
+        const engine = await CreateMLCEngine(LOCAL_AI_MODELS[1], {
+          initProgressCallback: progress => onProgress(progress?.text || "Preparing the lightweight model…")
+        });
+        localAIModelInUse = LOCAL_AI_MODELS[1];
+        return engine;
+      }
     })().catch(error => {
       localAIEnginePromise = null;
       throw error;

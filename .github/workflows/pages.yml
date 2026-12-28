@@ -2,7 +2,7 @@ name: Deploy CodeMind AI to GitHub Pages
 
 on:
   push:
-    branches: [codemind-2.0-rebuild]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
