@@ -1928,7 +1928,7 @@ app.post("/api/chat", consumeChatQuota, async (req, res) => {
   }
 
   const callGroqModel = async model => {
-    const effectiveModel = webSearchRequested ? WEB_SEARCH_MODEL : model;
+    const effectiveModel = model;
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -2022,55 +2022,63 @@ Score 0-100 based on correctness, relevance, completeness, reasoning quality, an
   };
 
   try {
-    try {
-      const draft = await callGroqModel(MODEL);
-      try {
-        const checked = await evaluateAndImproveReply(draft, MODEL);
-        return res.json({ ...checked, provider: webSearchRequested ? "Groq Browser Search" : "Groq", model: webSearchRequested ? WEB_SEARCH_MODEL : MODEL, webSearched: webSearchRequested });
-      } catch (evaluationError) {
-        console.warn("AI self-evaluation skipped:", evaluationError.message);
-        return res.json({ reply: draft, aiScore: null, provider: webSearchRequested ? "Groq Browser Search" : "Groq", model: webSearchRequested ? WEB_SEARCH_MODEL : MODEL, webSearched: webSearchRequested });
-      }
-    } catch (primaryError) {
-      const shouldFallback = primaryError.status === 429 || primaryError.status >= 500 || !primaryError.status;
-      if (!shouldFallback || FALLBACK_MODEL === MODEL) throw primaryError;
+    const firstModel = webSearchRequested ? WEB_SEARCH_MODEL : MODEL;
+    const fallbackModels = [
+      FALLBACK_MODEL,
+      ...(process.env.GROQ_EXTRA_FALLBACK_MODELS || "llama-3.3-70b-versatile,llama-3.1-8b-instant").split(",")
+    ].map(value => String(value).trim()).filter((value, index, all) => value && value !== firstModel && all.indexOf(value) === index);
 
-      console.warn("Primary Groq model unavailable; trying fallback:", MODEL, "->", FALLBACK_MODEL, primaryError.message);
+    let draft;
+    let selectedModel = firstModel;
+    let primaryError = null;
+    for (const candidate of [firstModel, ...fallbackModels]) {
       try {
-        const draft = await callGroqModel(FALLBACK_MODEL);
-        let checked = { reply: draft, aiScore: null };
-        try { checked = await evaluateAndImproveReply(draft, FALLBACK_MODEL); }
-        catch (evaluationError) { console.warn("Fallback AI self-evaluation skipped:", evaluationError.message); }
-        return res.json({
-          ...checked,
-          provider: "Groq fallback",
-          model: FALLBACK_MODEL,
-          fallbackReason: "Primary model " + MODEL + " was unavailable."
-        });
-      } catch (fallbackError) {
-        console.error("Groq fallback failed:", fallbackError.status || "network", fallbackError.message);
-        if (primaryError.status === 429) {
-          const retryAfter = primaryError.retryAfter;
-          const requestReset = primaryError.resetRequests;
-          const tokenReset = primaryError.resetTokens;
-          const resetHint = retryAfter
-            ? " Retry after " + retryAfter + "."
-            : (requestReset || tokenReset)
-              ? " Reset information — requests: " + (requestReset || "not supplied") + "; tokens: " + (tokenReset || "not supplied") + "."
-              : " Wait briefly, then retry; if it continues, check your Groq usage limits.";
-          return res.status(429).json({
-            error: "Both Groq models are unavailable. The primary model is rate-limited." + resetHint,
-            code: "GROQ_RATE_LIMIT",
-            retryAfter: retryAfter || null,
-            resetRequests: requestReset || null,
-            resetTokens: tokenReset || null
-          });
-        }
-        return res.status(502).json({
-          error: "Both the primary and fallback AI models are unavailable. Try again shortly.",
-          code: "AI_MODELS_UNAVAILABLE"
-        });
+        draft = await callGroqModel(candidate);
+        selectedModel = candidate;
+        break;
+      } catch (modelError) {
+        if (!primaryError) primaryError = modelError;
+        const retryable = modelError.status === 429 || modelError.status >= 500 || !modelError.status;
+        console.warn("Groq model unavailable; trying next configured model:", candidate, modelError.status || "network", modelError.message);
+        if (!retryable) throw modelError;
       }
+    }
+
+    if (!draft) {
+      const retryAfter = primaryError?.retryAfter;
+      const requestReset = primaryError?.resetRequests;
+      const tokenReset = primaryError?.resetTokens;
+      const resetHint = retryAfter
+        ? " Retry after " + retryAfter + "."
+        : (requestReset || tokenReset)
+          ? " Reset information — requests: " + (requestReset || "not supplied") + "; tokens: " + (tokenReset || "not supplied") + "."
+          : " All configured models are temporarily unavailable. Wait briefly or check your Groq usage limits.";
+      return res.status(primaryError?.status === 429 ? 429 : 502).json({
+        error: "CodeMind could not reach any configured Groq model." + resetHint,
+        code: primaryError?.status === 429 ? "GROQ_RATE_LIMIT" : "AI_MODELS_UNAVAILABLE",
+        retryAfter: retryAfter || null,
+        resetRequests: requestReset || null,
+        resetTokens: tokenReset || null
+      });
+    }
+
+    try {
+      const checked = await evaluateAndImproveReply(draft, selectedModel);
+      return res.json({
+        ...checked,
+        provider: selectedModel === firstModel ? (webSearchRequested ? "Groq Browser Search" : "Groq") : "Groq fallback",
+        model: selectedModel,
+        webSearched: webSearchRequested
+      });
+    } catch (evaluationError) {
+      console.warn("AI self-evaluation skipped:", evaluationError.message);
+      return res.json({
+        reply: draft,
+        aiScore: null,
+        provider: selectedModel === firstModel ? (webSearchRequested ? "Groq Browser Search" : "Groq") : "Groq fallback",
+        model: selectedModel,
+        webSearched: webSearchRequested
+      });
     }
   } catch (error) {
     console.error("Chat request failed:", error.message);
