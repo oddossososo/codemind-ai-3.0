@@ -447,6 +447,24 @@ async function generateLocalAIReply(conversation, preferences, projectMemory, we
   return window.CodeMindLocalAI.reply({ conversation, context, webResults });
 }
 
+
+function correctSearchSpelling(text) {
+  const corrections = {
+    captial:"capital", capitol:"capital", frnace:"france", whta:"what",
+    teh:"the", becuase:"because", recieve:"receive", definately:"definitely",
+    jsvascript:"javascript", javascrip:"javascript", pyhton:"python",
+    htlm:"html", langauge:"language", knowlege:"knowledge", seperate:"separate"
+  };
+  return String(text || "").replace(/\\b[a-z]+\\b/gi, word => corrections[word.toLowerCase()] || word);
+}
+
+function isGeneralKnowledgeQuestion(text) {
+  const value = String(text || "").trim();
+  if (!value || value.length < 7) return false;
+  if (/^\\s*(?:\\d+(?:\\.\\d+)?\\s*[+*/x×-]\\s*\\d+(?:\\.\\d+)?|hi|hey|hello|ho|thanks|thank you|bye)\\b/i.test(value)) return false;
+  return /^(?:who|what|where|when|why|how|which|is|are|can|could|does|do|did|will|would|should)\\b/i.test(value) || /\\?\\s*$/.test(value);
+}
+
 function isWebSearchRequest(text) {
   return /\b(search the web|search online|look (it|this|that) up|look up|google|find online|latest|current|live|right now|as of today|today|tonight|this week|this month|recent|breaking|news|weather|forecast|temperature|score|scores|standings|schedule|fixtures|results|release date|version|update|price|prices|stock|shares|exchange rate|currency|availability|open now|traffic|election|polls|who won|when does .* release|is .* still|has .* happened|source(s)? for|links? to)\b/i.test(text);
 }
@@ -557,7 +575,7 @@ async function sendMessage(text) {
     const recentUserContext = messages.slice(-8).filter(item => item.role === "user").map(item => item.content).join(" ");
     const researchPlan = buildResearchSearchPlan(content, recentUserContext);
     // Automatically research science questions and link/video requests; keep casual chat fast.
-    if (isWebSearchRequest(content) || researchPlan) {
+    if (isWebSearchRequest(content) || researchPlan || isGeneralKnowledgeQuestion(content)) {
       try {
         pending.querySelector(".typing").textContent = researchPlan?.type === "science"
           ? "Checking trusted science sources···"
@@ -566,7 +584,7 @@ async function sendMessage(text) {
         const searchResponse = await fetch(API_BASE_URL + "/api/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: researchPlan?.query || content })
+          body: JSON.stringify({ query: correctSearchSpelling(researchPlan?.query || content) })
         });
         const searchData = await searchResponse.json().catch(() => ({}));
         if (searchResponse.ok && Array.isArray(searchData.results)) {
@@ -580,7 +598,7 @@ async function sendMessage(text) {
       }
     }
     pending.querySelector(".typing").textContent = "Thinking···";
-    pending.querySelector(".typing").textContent = "Connecting to instant cloud AI…";
+    pending.querySelector(".typing").textContent = webResults.length ? "Using knowledge and search results…" : "Thinking with local knowledge…";
     const localPreferenceContext = getPreferenceInstruction();
     const localProjectMemoryContext = getProjectMemoryContext();
     const localReply = await generateLocalAIReply(
