@@ -50,7 +50,7 @@ def estimate_parameters(config: ModelConfig) -> int:
     # Q/K/V/O projections, router, and three bias-free expert projections.
     per_layer = 4 * d * d + d * e + e * (3 * d * f)
     # One RMSNorm scale per layer plus final RMSNorm.
-    norms = (layers + 1) * d
+    norms = (2 * layers + 1) * d
     return vocab + layers * per_layer + norms
 
 
@@ -74,8 +74,8 @@ def apply_rope(x: torch.Tensor, positions: torch.Tensor, theta: float) -> torch.
     angles = positions.float().unsqueeze(-1) * inv_freq
     cos, sin = angles.cos().to(x.dtype), angles.sin().to(x.dtype)
     even, odd = x[..., 0::2], x[..., 1::2]
-    rotated = torch.stack((even * cos[None, None, :, :] - odd * sin[:, None],
-                           even * sin[:, None] + odd * cos[:, None]), dim=-1)
+    rotated = torch.stack((even * cos[None, None, :, :] - odd * sin[None, None, :, :],
+                           even * sin[None, None, :, :] + odd * cos[None, None, :, :]), dim=-1)
     return rotated.flatten(-2)
 
 
