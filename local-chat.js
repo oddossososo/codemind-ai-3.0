@@ -89,6 +89,10 @@
     ];
     for (const [pattern, answer] of quickFacts) if (pattern.test(message)) return answer;
 
+    // Retrieve the closest matching entry from the bundled offline Q&A pool.
+    const pool = Array.isArray(window.CodeMindKnowledgeBase) ? window.CodeMindKnowledgeBase : [];
+    const poolMatches = pool.map(item => ({ item, score: overlap(message, item.question) })).sort((a, b) => b.score - a.score);
+    if (poolMatches[0]?.score >= 0.42) return poolMatches[0].item.answer;
     if (!latest) return "I'm here. What would you like to work on?";
     if (greetings.test(latest)) return "Hey! What's up? We can chat, explore an idea, or work through some code.";
     if (thanks.test(latest)) return "You're welcome! What would you like to tackle next?";
