@@ -37,6 +37,10 @@ app.use((req, res, next) => {
 });
 
 app.disable("x-powered-by");
+app.get("/health", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.status(200).json({ ok: true, service: "codemind-ai", timestamp: new Date().toISOString() });
+});
 app.use(express.json({ limit: "512kb" }));
 app.use(express.static(path.join(__dirname)));
 
