@@ -399,7 +399,6 @@ function isProjectRelatedRequest(text) {
 
 // Instant cloud AI: uses GPT4Free's public auto route, so no model files are downloaded.
 // The public service may be busy or unavailable; it is not an uptime guarantee.
-const CODEMIND_AI_ENDPOINT = "https://g4f.space/api/auto/chat/completions";
 
 async function generateLocalAIReply(conversation, preferences, projectMemory, webResults, onProgress) {
   const context = [
@@ -416,38 +415,19 @@ async function generateLocalAIReply(conversation, preferences, projectMemory, we
     role: item.role === "assistant" ? "assistant" : "user",
     content: String(item.content || "").slice(-3000)
   }));
-
-  onProgress("Connecting to CodeMind AI cloud…");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
-  try {
-    const response = await fetch(CODEMIND_AI_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: "auto",
-        messages: [{ role: "system", content: context }, ...history],
-        temperature: 0.25,
-        stream: false
-      })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const message = data?.error?.message || data?.error || "Cloud AI request failed (HTTP " + response.status + ").";
-      throw new Error(typeof message === "string" ? message : JSON.stringify(message));
-    }
-    const reply = data?.choices?.[0]?.message?.content;
-    if (typeof reply !== "string" || !reply.trim()) {
-      throw new Error("The cloud provider returned an empty or unsupported response.");
-    }
-    return reply.trim();
-  } catch (error) {
-    if (error.name === "AbortError") throw new Error("Cloud AI timed out after 60 seconds. Try again.");
-    throw error;
-  } finally {
-    clearTimeout(timeout);
+  onProgress("Connecting to CodeMind AI…");
+  const response = await fetch(API_BASE_URL + "/api/ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ messages: [{ role: "system", content: context }, ...history] })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "AI request failed (HTTP " + response.status + ").");
+  if (typeof data.reply !== "string" || !data.reply.trim()) {
+    throw new Error("The AI provider returned an empty response.");
   }
+  return data.reply.trim();
 }
 
 function isWebSearchRequest(text) {
@@ -659,7 +639,7 @@ async function sendMessage(text) {
       resizeInput();
       showChatLimitDialog(content);
     } else {
-      messages.push({ role: "assistant", content: "I couldn't connect: " + error.message + "\n\nCheck that the CodeMind AI backend is deployed and GitHub is connected." }); saveMessages();
+      messages.push({ role: "assistant", content: "AI connection failed: " + error.message + "\n\nPlease try again in a moment. GitHub connection is not required for normal chat." }); saveMessages();
     }
   } finally {
     setBusy(false); render();
