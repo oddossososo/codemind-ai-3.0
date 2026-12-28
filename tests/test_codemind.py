@@ -1,5 +1,7 @@
 import sys
 import unittest
+
+import torch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,5 +50,4 @@ class CodeMindModelTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    import torch
     unittest.main()
