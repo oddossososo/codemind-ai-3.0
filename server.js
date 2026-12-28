@@ -1034,7 +1034,7 @@ async function fetchGeometryDashWikiResults(query) {
   return Object.values(payload?.query?.pages || {}).map(page => {
     const title = String(page.title || "");
     const extract = String(page.extract || "").slice(0, 5000);
-    const ids = [...extract.matchAll(/(?:level\\s*)?id\\s*[:=]\\s*(\\d{1,12})/gi)].map(match => match[1]);
+    const ids = [...extract.matchAll(/(?:level\s*)?id\s*[:=]\s*(\d{1,12})/gi)].map(match => match[1]);
     return { title, url: "https://geometrydash.wiki.gg/wiki/" + encodeURIComponent(title.replace(/ /g, "_")), extract, mentionedLevelIds: [...new Set(ids)] };
   }).filter(page => page.title);
 }
@@ -1721,12 +1721,19 @@ app.post("/api/chat", consumeChatQuota, async (req, res) => {
       let level = null;
       try { level = await fetchGDBrowserLevel(gdLevelId); }
       catch (gdbError) { console.warn("GDBrowser level lookup failed:", gdbError.message); }
+      const wikiMatches = await fetchGeometryDashWikiResults(level ? level.name : gdLevelId).catch(error => {
+        console.warn("Geometry Dash Wiki lookup failed:", error.message); return [];
+      });
+      const wikiConfirmsId = wikiMatches.some(page => page.mentionedLevelIds.includes(String(gdLevelId)));
       systemContent += level
-        ? "\n\nGD BROWSER LEVEL DATA (retrieved live for level ID " + gdLevelId + "; use as factual reference):\n" + JSON.stringify(level)
-        : "\n\nGD BROWSER LEVEL LOOKUP: No level was returned for ID " + gdLevelId + ". Do not guess its details.";
+        ? "\\n\\nGD BROWSER LEVEL DATA (retrieved live for level ID " + gdLevelId + "; use as factual reference):\\n" + JSON.stringify(level) +
+          "\\nOFFICIAL GEOMETRY DASH WIKI LOOKUP: " + (wikiConfirmsId ? "A matching Wiki article explicitly contains this ID." : "No retrieved Wiki article explicitly confirmed this ID.") +
+          "\\nWiki pages: " + wikiMatches.slice(0, 3).map(page => page.title + " — " + page.url).join(" | ")
+        : "\\n\\nGD BROWSER LEVEL LOOKUP: No level was returned for ID " + gdLevelId + ". Do not guess its details." +
+          "\\nOFFICIAL GEOMETRY DASH WIKI LOOKUP: " + wikiMatches.slice(0, 3).map(page => page.title + " — " + page.url).join(" | ");
     } catch (error) {
-      console.warn("GDBrowser level lookup failed:", error.message);
-      systemContent += "\n\nGD BROWSER LEVEL LOOKUP: The live lookup for ID " + gdLevelId + " failed. Be transparent and do not invent level details.";
+      console.warn("Geometry Dash level lookup failed:", error.message);
+      systemContent += "\\n\\nGEOMETRY DASH LEVEL LOOKUP: The live lookup for ID " + gdLevelId + " failed. Be transparent and do not invent level details.";
     }
   } else {
     // Detect level + creator anywhere in the user's message, including pasted instructions/transcripts.
