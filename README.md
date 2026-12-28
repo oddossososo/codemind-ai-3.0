@@ -2,25 +2,25 @@
 
 A coding-focused AI workspace with local browser chat and an independent-model development pipeline.
 
-## Stage 1: 3B training pipeline
+## Original CodeMind training
 
-Stage 1 uses **Qwen/Qwen2.5-3B-Instruct temporarily with LoRA** to test CodeMind's dataset formatting, category sampling, training loop, and adapter checkpoints. This is a pipeline-development base, not original CodeMind. A LoRA adapter is not a standalone model and still requires the exact Qwen base model.
+The original prototype uses CodeMind's own sparse-MoE decoder architecture and UTF-8 byte tokenizer. It does not depend on Qwen or Groq for training.
 
-See [Stage 1 training guide](training/STAGE1_LORA.md).
+- Starter curriculum: `training/data/starter.jsonl` (23 original CC0-1.0 examples).
+- Trainer: `training/train.py`.
+- Validation: `training/prepare_data.py`.
+- Model tests: `tests/test_codemind.py`.
+- GitHub Actions: **Train original CodeMind prototype**.
 
-The four sampling weights are normalized from 50/30/10/20:
-- Natural language: 45.45%
-- General intelligence: 27.27%
-- Safety: 9.09%
-- Geometry Dash: 18.18%
+See [the original training guide](training/ORIGINAL_TRAINING.md). The workflow runs a small CPU training experiment and uploads the checkpoint as an artifact. It is a pipeline proof, not a production-quality assistant or a 250B training run.
 
-## Original CodeMind model
+## Temporary Stage 1 experiment
 
-The independent CodeMind architecture and byte tokenizer live in `model/`; the from-scratch prototype trainer is `training/train.py`. Stage 1 does not replace those files or make Qwen the permanent CodeMind model. Original CodeMind weights will only exist after training that architecture from scratch and validating the resulting checkpoint.
+The separate [Stage 1 LoRA guide](training/STAGE1_LORA.md) documents an optional Qwen-based data-pipeline experiment. That adapter is not original CodeMind and is not used by the original training workflow.
 
-## Website
+## Website and Markdown
 
-GitHub Pages hosts the frontend. The browser chat runtime is a separate component from the Stage 1 training pipeline; a trained LoRA adapter will not automatically run in the browser. A compatible inference/export path and model hosting are required before connecting a trained model to the chat UI.
+The browser chat is a separate runtime from the training code. The message renderer supports Markdown headings, emphasis, inline/fenced code, lists, quotes, tables, horizontal rules, and links. A trained checkpoint is not automatically deployed into browser chat.
 
 ## Data and safety
 
