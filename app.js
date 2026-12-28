@@ -51,7 +51,8 @@ function paintAgentMode() {
 }
 if (agentModeButton) {
   paintAgentMode();
-  agentModeButton.disabled = true;\n  agentModeButton.title = "Agent mode needs a connected server; local chat works without accounts or API keys.";\n  agentModeButton.addEventListener("click", () => {
+  agentModeButton.disabled = true;
+  agentModeButton.title = "Agent mode needs a connected server; local chat works without accounts or API keys.";\n  agentModeButton.addEventListener("click", () => {
     agentModeEnabled = !agentModeEnabled;
     localStorage.setItem(AGENT_MODE_KEY, String(agentModeEnabled));
     paintAgentMode();
