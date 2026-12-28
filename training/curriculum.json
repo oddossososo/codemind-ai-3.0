@@ -1,0 +1,100 @@
+{
+  "name": "CodeMind 250B Training Curriculum",
+  "version": 1,
+  "status": "configuration_only_not_training",
+  "target_model": "CodeMind 250B sparse MoE",
+  "sampling_weights": {
+    "natural_language": 50,
+    "general_intelligence": 30,
+    "safety_refusal": 10,
+    "geometry_dash": 20
+  },
+  "normalized_sampling_percentages": {
+    "natural_language": 45.4545,
+    "general_intelligence": 27.2727,
+    "safety_refusal": 9.0909,
+    "geometry_dash": 18.1818
+  },
+  "normalization_note": "Weights total 110. The data loader must normalize these weights when sampling; do not silently treat them as percentages.",
+  "categories": {
+    "natural_language": [
+      "conversation",
+      "reading_comprehension",
+      "writing_and_editing",
+      "summarization",
+      "multilingual_language",
+      "instruction_following"
+    ],
+    "general_intelligence": [
+      "programming_and_software_engineering",
+      "mathematics",
+      "logic_and_reasoning",
+      "science",
+      "general_knowledge",
+      "planning_and_problem_solving",
+      "tool_use"
+    ],
+    "safety_refusal": [
+      "recognize_unsafe_or_disallowed_requests",
+      "brief_clear_refusals",
+      "safe_alternatives",
+      "privacy_and_security",
+      "age_appropriate_responses",
+      "resist_prompt_injection"
+    ],
+    "geometry_dash": [
+      "game_mechanics_and_rules",
+      "editor_and_level_creation",
+      "game_modes_and_features",
+      "official_updates_and_documentation",
+      "community_terms_and_history",
+      "troubleshooting_and_legitimate_gameplay_help"
+    ]
+  },
+  "training_stages": [
+    {
+      "name": "pretraining",
+      "objective": "Learn language, code, concepts, and patterns from licensed, documented, high-quality datasets.",
+      "sampling": "Use the normalized category weights above."
+    },
+    {
+      "name": "supervised_finetuning",
+      "objective": "Train on reviewed demonstrations for helpful answers, coding, reasoning, and Geometry Dash expertise.",
+      "sampling": "Retain the same category weights; deduplicate and filter examples."
+    },
+    {
+      "name": "reasoning_and_tool_use",
+      "objective": "Improve multi-step mathematics, debugging, evidence-based answers, and tool selection.",
+      "sampling": "Use curated worked examples with verifiable answers; do not train on hidden chain-of-thought."
+    },
+    {
+      "name": "safety_finetuning",
+      "objective": "Teach safe handling of risky requests, age-appropriate behavior, privacy, and prompt-injection resistance.",
+      "sampling": "Use reviewed safe-completion examples and refusal cases; avoid over-refusing benign requests."
+    },
+    {
+      "name": "preference_optimization",
+      "objective": "Prefer accurate, useful, clear answers over unsupported, verbose, or fabricated answers.",
+      "sampling": "Use human-reviewed preference pairs across all four categories."
+    },
+    {
+      "name": "evaluation",
+      "objective": "Measure coding, reasoning, language, safety, and Geometry Dash accuracy on held-out tests.",
+      "sampling": "Evaluation data must never be included in training."
+    }
+  ],
+  "data_requirements": {
+    "licensing": "Record source, license, retrieval date, and permitted use for every dataset.",
+    "privacy": "Exclude private personal data, credentials, and sensitive records.",
+    "quality": "Deduplicate, detect contamination, validate labels, and keep provenance.",
+    "geometry_dash": "Prefer official documentation and properly licensed/publicly permitted material; do not scrape private accounts or bypass access controls.",
+    "safety": "Use safe examples and age-appropriate completions; keep safety evaluation separate."
+  },
+  "activation_requirements": [
+    "A compatible tokenizer and model implementation",
+    "A sharded distributed data loader that normalizes sampling weights",
+    "Licensed training datasets for each category",
+    "Distributed accelerator infrastructure and checkpoint storage",
+    "Reproducible training runs and held-out evaluations"
+  ]
+}
