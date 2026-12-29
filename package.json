@@ -2,7 +2,7 @@
   "name": "codemind-ai",
   "version": "2.0.0",
   "private": true,
-  "description": "CodeMind AI — a coding-focused AI workspace with no-key, on-device Qwen chat.",
+  "description": "CodeMind AI — local-first, on-device WebGPU chat with a separate original-model training pipeline.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
