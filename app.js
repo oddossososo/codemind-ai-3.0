@@ -62,7 +62,7 @@ function paintAgentMode() {
 if (agentModeButton) {
   paintAgentMode();
   agentModeButton.disabled = true;
-  agentModeButton.title = "Agent mode needs a connected server; local chat works without accounts or API keys.";
+  agentModeButton.title = "Agent Mode was retired with the legacy server. Normal Cloudflare chat remains available.";
   agentModeButton.addEventListener("click", () => {
     agentModeEnabled = !agentModeEnabled;
     localStorage.setItem(AGENT_MODE_KEY, String(agentModeEnabled));
@@ -605,13 +605,13 @@ async function githubFetch() { throw new Error("GitHub workspace integration is 
 async function githubPost() { throw new Error("GitHub workspace integration is retired. Normal chat works without it."); }
 
 async function loadRepositories() {
-  const data = await githubFetch("/api/github/repos");
-  const options = data.repositories.map(repo => '<option value="' + escapeHTML(repo.full_name) + '">' + escapeHTML(repo.full_name) + (repo.private ? " · private" : "") + '</option>').join("");
-  activeRepoSelect.innerHTML = '<option value="">No repository selected</option>' + options;
-  if (data.repositories.some(repo => repo.full_name === activeGithubRepo)) activeRepoSelect.value = activeGithubRepo;
-  else { activeGithubRepo = ""; localStorage.removeItem(REPO_STORAGE_KEY); activeRepoSelect.value = ""; }
-  return data.repositories;
+  activeRepoSelect.innerHTML = '<option value="">GitHub integration retired</option>';
+  activeRepoSelect.disabled = true;
+  activeGithubRepo = "";
+  localStorage.removeItem(REPO_STORAGE_KEY);
+  return [];
 }
+
 activeRepoSelect.addEventListener("change", () => {
   activeGithubRepo = activeRepoSelect.value;
   if (activeGithubRepo) localStorage.setItem(REPO_STORAGE_KEY, activeGithubRepo); else localStorage.removeItem(REPO_STORAGE_KEY);
