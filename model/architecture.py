@@ -140,17 +140,46 @@ class SparseMoE(nn.Module):
         return output.view(original_shape), balance_loss
 
 
+class SparseConnections(nn.Module):
+    """Learnable sparse feature-to-feature links.
+
+    Each output feature receives a small, fixed set of candidate inputs.
+    The masked weights start weak and are updated by normal backpropagation:
+    useful links can strengthen while unhelpful links can weaken.
+    """
+    def __init__(self, width: int, fan_in: int = 8):
+        super().__init__()
+        if width < 1 or fan_in < 1 or fan_in > width:
+            raise ValueError("fan_in must be between 1 and hidden width")
+        generator = torch.Generator().manual_seed(1729 + width + fan_in)
+        mask = torch.zeros(width, width)
+        for output_id in range(width):
+            inputs = torch.randperm(width, generator=generator)[:fan_in]
+            mask[output_id, inputs] = 1.0
+        self.register_buffer("connection_mask", mask)
+        self.weight = nn.Parameter(torch.empty(width, width))
+        nn.init.normal_(self.weight, mean=0.0, std=0.02)
+        self.scale = 0.1
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Multiplication by the fixed mask keeps absent links exactly absent.
+        return F.linear(x, self.weight * self.connection_mask) * self.scale
+
+
 class DecoderLayer(nn.Module):
     def __init__(self, config: ModelConfig):
         super().__init__()
         self.attn_norm = RMSNorm(config.hidden_size)
         self.attention = SelfAttention(config)
         self.moe_norm = RMSNorm(config.hidden_size)
+        self.connections = SparseConnections(config.hidden_size, fan_in=min(8, config.hidden_size))
         self.moe = SparseMoE(config)
 
     def forward(self, x: torch.Tensor, positions: torch.Tensor):
         x = x + self.attention(self.attn_norm(x), positions)
-        moe_out, balance = self.moe(self.moe_norm(x))
+        normalized = self.moe_norm(x)
+        x = x + self.connections(normalized)
+        moe_out, balance = self.moe(normalized)
         return x + moe_out, balance
 
 
