@@ -618,8 +618,9 @@ async function sendMessage(text) {
       "\nURL: " + String(source.url || "").slice(0, 500) +
       "\nSnippet: " + String(source.snippet || "").slice(0, 1400)
     ).join("\n\n");
+    // Normal chat runs locally in the browser. Remote routes are reserved for explicit Agent Mode and reviewed GitHub edits.
     const endpoint = useAgentMode ? "/api/agent/run" :
-      (useEditWorkflow ? "/api/github/chat-edit" : (useRepositoryContext ? "/api/chat" : "/api/ai"));
+      (useEditWorkflow ? "/api/github/chat-edit" : "/api/ai");
     const preferenceMessages = messages.slice(useEditWorkflow ? -12 : -10).map(item => ({ ...item }));
     const payload = endpoint === "/api/ai"
       ? {
