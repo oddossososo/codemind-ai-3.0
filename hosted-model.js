@@ -18,15 +18,6 @@
     if (!history.some(item => item.role === "user")) return "What would you like to work on?";
     if (activeRequests) throw new Error("A reply is already being generated. Please wait for it to finish.");
 
-    const research = combinedResults.length
-      ? "Research results (use only when relevant and cite their URLs):\n" +
-        combinedResults.slice(0, 8).map(item =>
-          "- " + String(item.title || "Source").slice(0, 180) +
-          " — " + String(item.url || "").slice(0, 500) +
-          "\n" + String(item.snippet || "").slice(0, 900)
-        ).join("\n")
-      : "";
-
     let searchResults = [];
     try {
       onProgress("Searching Google…");
@@ -46,6 +37,16 @@
       onProgress("Google search unavailable; answering without live search.");
     }
     const combinedResults = [...(Array.isArray(webResults) ? webResults : []), ...searchResults];
+
+    const research = combinedResults.length
+      ? "Research results (use only when relevant and cite their URLs):\n" +
+        combinedResults.slice(0, 8).map(item =>
+          "- " + String(item.title || "Source").slice(0, 180) +
+          " — " + String(item.url || "").slice(0, 500) +
+          "\n" + String(item.snippet || "").slice(0, 900)
+        ).join("\n")
+      : "";
+
 
     const system = [
       "You are CodeMind AI, a helpful coding-focused assistant.",
