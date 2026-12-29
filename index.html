@@ -118,6 +118,14 @@ console.log("Total:", numbers.reduce((sum, number) => sum + number, 0));</textar
           <div class="scorer-footer"><span>JSON-backed evaluation · no code execution</span><button class="primary-tool-button" id="scorerSubmit" type="submit">◎ Score submission</button></div>
           <p class="scorer-status" id="scorerStatus" aria-live="polite">Ready to evaluate.</p>
           <div class="scorer-result" id="scorerResult" hidden></div>
+          <div class="scorer-learning-controls">
+            <label class="scorer-learning-consent"><input id="scorerLearnConsent" type="checkbox"> I own this work or have permission to use it for model training.</label>
+            <div class="scorer-footer">
+              <span>Learning examples stay in this browser until exported.</span>
+              <button id="scorerSaveLearning" type="button" disabled>Save scored example</button>
+              <button id="scorerExportLearning" type="button">Export learning JSONL</button>
+            </div>
+          </div>
         </form>
       </section>
       <section class="news-view" id="newsView" hidden>
