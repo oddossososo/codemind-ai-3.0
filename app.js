@@ -1601,6 +1601,49 @@ renderProjectMemory();
   const status = document.querySelector("#scorerStatus");
   const result = document.querySelector("#scorerResult");
   const submit = document.querySelector("#scorerSubmit");
+  const consent = document.querySelector("#scorerLearnConsent");
+  const saveLearning = document.querySelector("#scorerSaveLearning");
+  const exportLearning = document.querySelector("#scorerExportLearning");
+  let latestLearningRecord = null;
+
+  saveLearning.addEventListener("click", () => {
+    if (!latestLearningRecord) return;
+    if (!consent.checked) {
+      status.textContent = "Tick the permission box before saving this example.";
+      return;
+    }
+    try {
+      const key = "codemindScorerLearningV1";
+      const records = JSON.parse(localStorage.getItem(key) || "[]");
+      records.push(latestLearningRecord);
+      localStorage.setItem(key, JSON.stringify(records));
+      status.textContent = "Saved locally for learning · " + records.length + " examples. Export the JSONL file and add it to training/data/scorer-learning.jsonl to include it in a training run.";
+    } catch {
+      status.textContent = "Could not save learning data in this browser.";
+    }
+  });
+
+  exportLearning.addEventListener("click", () => {
+    try {
+      const records = JSON.parse(localStorage.getItem("codemindScorerLearningV1") || "[]");
+      if (!records.length) {
+        status.textContent = "No saved scorer examples yet.";
+        return;
+      }
+      const jsonl = records.map(record => JSON.stringify(record)).join("\\n") + "\\n";
+      const blob = new Blob([jsonl], { type: "application/x-ndjson" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "scorer-learning.jsonl";
+      link.click();
+      URL.revokeObjectURL(url);
+      status.textContent = "Exported " + records.length + " scorer examples.";
+    } catch {
+      status.textContent = "Could not export the local learning set.";
+    }
+  });
+
   scorerForm.addEventListener("submit", async event => {
     event.preventDefault();
     const submission = document.querySelector("#scorerSubmission").value.trim();
@@ -1625,6 +1668,17 @@ renderProjectMemory();
       if (!response.ok) throw new Error(data.error || "Scoring request failed.");
       const evaluation = data.evaluation;
       if (!evaluation || !evaluation.scores) throw new Error("The scorer returned an incomplete result.");
+      const rawCategory = evaluation.category || document.querySelector("#scorerCategory").value;
+      const trainingCategory = rawCategory === "geometry_dash" ? "geometry_dash" :
+        rawCategory === "coding" ? "general_intelligence" : "natural_language";
+      latestLearningRecord = {
+        text: "SUBMISSION:\\n" + submission.slice(0, 24000) +
+          "\\n\\nSCORER EVALUATION:\\n" + JSON.stringify(evaluation),
+        category: trainingCategory,
+        source: "CodeMind Scorer; user-approved example",
+        license: "User confirmed ownership or permission for training use"
+      };
+      saveLearning.disabled = false;
       result.textContent = JSON.stringify(evaluation, null, 2);
       result.hidden = false;
       status.textContent = "Evaluation complete · " + evaluation.scores.total + "/100" +
