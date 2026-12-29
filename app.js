@@ -22,12 +22,9 @@ const modelStatusName = document.querySelector("#modelStatusName");
 const modelStatusDetail = document.querySelector("#modelStatusDetail");
 function refreshModelStatus() {
   if (!modelStatusLine) return;
-  const supported = Boolean(navigator.gpu);
-  modelStatusLine.classList.toggle("is-online", supported);
-  modelStatusName.textContent = supported ? "Local model ready" : "WebGPU unavailable";
-  modelStatusDetail.textContent = supported
-    ? "Qwen3 · runs on this device"
-    : "Use a WebGPU-compatible browser/device";
+  modelStatusLine.classList.add("is-online");
+  modelStatusName.textContent = "Hosted AI";
+  modelStatusDetail.textContent = "No download · free public endpoint";
 }
 refreshModelStatus();
 let currentChatId = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-" + Date.now().toString(36);
@@ -450,14 +447,14 @@ function isProjectRelatedRequest(text) {
   return /\b(my|this|the)\s+(project|repo|repository|website|web app|app|game|codebase|code|script|file|site|github)\b|\b(github repo|source code|bug in|error in|console error|stack trace|commit|deploy|deployment)\b|\b(index\.html|app\.js|server\.js|styles?\.css|stylesheet|package\.json)\b|\b(css|stylesheet|style sheet|styling)\b|\b(debug|fix|edit|change|update|add|remove|implement|refactor|repair|patch|improve|enhance|upgrade|modernize)\b.{0,70}\b(code|script|function|file|app|website|game|repo|css|style|design|ui)\b/i.test(text);
 }
 
-// Local browser inference through WebGPU.
+// Hosted inference: the browser sends chat to a free public AI endpoint.
 async function generateLocalAIReply(conversation, preferences, projectMemory, webResults, onProgress) {
-  const localModel = window.CodeMindLocalModel;
-  if (!localModel || typeof localModel.generate !== "function") {
-    throw new Error("The local model bootstrap did not load. Check that local-model.js is available on GitHub Pages, then refresh.");
+  const hostedModel = window.CodeMindLocalModel;
+  if (!hostedModel || typeof hostedModel.generate !== "function") {
+    throw new Error("The hosted AI client did not load. Refresh the page and try again.");
   }
   const context = [preferences, projectMemory].filter(Boolean).join("\n\n");
-  return localModel.generate({conversation, context, webResults, onProgress});
+  return hostedModel.generate({conversation, context, webResults, onProgress});
 }
 
 
