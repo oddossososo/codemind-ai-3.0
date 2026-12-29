@@ -1,26 +1,39 @@
 # CodeMind AI
 
-A coding-focused AI workspace with on-device browser inference and an independent-model development pipeline.
+A coding-focused AI workspace with a Cloudflare-hosted website and chat inference, plus a separate original-model training experiment.
 
-## Original CodeMind training
+## Cloudflare deployment
 
-The original prototype uses CodeMind's own sparse-MoE decoder architecture and UTF-8 byte tokenizer. It does not depend on Qwen or Groq for training.
+- **Website:** Cloudflare Pages project `codemind-ai`.
+- **Chat API:** Cloudflare Worker `codemind-ai-api`.
+- **Inference:** Cloudflare Workers AI using `@cf/zai-org/glm-4.7-flash` through the Worker `AI` binding.
+- **Frontend client:** `hosted-model.js`.
+- **Worker source/config:** `cloudflare/worker.js` and `wrangler.toml`.
 
-- Starter curriculum: `training/data/starter.jsonl` (23 original CC0-1.0 examples).
-- Trainer: `training/train.py`.
-- Validation: `training/prepare_data.py`.
-- Model tests: `tests/test_codemind.py`.
-- GitHub Actions: **Train original CodeMind prototype**.
+The live chat does not download a model to the visitor's device. Workers AI runs inference on Cloudflare infrastructure. Usage is subject to Cloudflare's plan limits and model availability.
 
-See [the original training guide](training/ORIGINAL_TRAINING.md). The workflow runs a small CPU training experiment and uploads the checkpoint as an artifact. It is a pipeline proof, not a production-quality assistant or a 250B training run.
+Cloudflare Pages is currently deployed by Direct Upload. GitHub remains the source repository. The Cloudflare Git integration returned an internal installation error during setup, so new commits do not automatically update the Pages site yet. GitHub Pages remains enabled as a backup.
 
-## Temporary Stage 1 experiment
+## GitHub Actions training
 
-The separate [Stage 1 LoRA guide](training/STAGE1_LORA.md) documents an optional Qwen-based data-pipeline experiment. That adapter is not original CodeMind and is not used by the original training workflow.
+The **Train original CodeMind model** workflow runs:
+- On pushes affecting `model/`, `training/`, `tests/`, or its workflow.
+- Weekly on Monday.
+- Manually through GitHub Actions.
 
-## Website and Markdown
+It validates the reviewed starter curriculum, runs the model/tokenizer tests, trains CodeMind's small original sparse-MoE prototype, and uploads a checkpoint artifact for 30 days.
 
-The browser chat is a separate runtime from the training code. The message renderer supports Markdown headings, emphasis, inline/fenced code, lists, quotes, tables, horizontal rules, and links. A trained checkpoint is not automatically deployed into browser chat.
+The current starter experiment uses a small CPU configuration (128 hidden size, 2 layers, 4 experts, 200 steps). It is a training-pipeline proof, not a production-scale model. The checkpoint is **not** automatically loaded into Workers AI: live chat currently uses Cloudflare's hosted GLM-4.7-Flash model.
+
+See [the original training guide](training/ORIGINAL_TRAINING.md).
+
+## Other backend features
+
+The static website and normal AI chat now use Cloudflare. Other server-backed features (Agent Mode, GitHub repository operations, multi-source search, live chat, image generation, and scoring) still use the existing Render backend URL configured in `app.js`. Those features have not yet been migrated to Cloudflare Workers.
+
+## Separate Stage 1 LoRA experiment
+
+The [Stage 1 LoRA guide](training/STAGE1_LORA.md) documents an optional Qwen-based data-pipeline experiment. That adapter is not original CodeMind and is not used by the original training workflow.
 
 ## Data and safety
 
@@ -29,10 +42,3 @@ Use reviewed, licensed datasets with source and license metadata. Keep held-out 
 ## Geometry Dash data providers
 
 The server's `/api/gd` level-search action uses GDBrowser as its primary source and also queries `dashtools@1.0.8` as a secondary source. DashTools candidates are individually checked against GDBrowser before being returned, so an unverified candidate is never presented as a confirmed level. DashTools is an experimental community library; its server requests run in an isolated worker with a timeout so a failed request cannot take down the main API process.
-
-
-## Hosted chat (no model download)
-
-Normal chat uses the public Pollinations Classic text endpoint directly from the browser. The model runs remotely, so visitors do not download model files and do not need WebGPU, an API key, or a Pollinations account. GitHub Pages continues to host the frontend; normal chat does not need a separate server deployment.
-
-The endpoint is a shared free service, not a guaranteed SLA: it can enforce per-IP rate limits, become temporarily unavailable, or change. Do not send passwords, private keys, or sensitive information. Agent Mode, reviewed GitHub edit operations, search, and other server-backed tools still use the existing backend services.
