@@ -4,6 +4,39 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 
+
+function decodeHtml(value) {
+  return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+}
+async function googleSearch(query) {
+  const url = "https://www.google.com/search?udm=14&num=8&q=" + encodeURIComponent(query);
+  const response = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; CodeMindAI/1.0)", "Accept": "text/html" }
+  });
+  if (!response.ok) throw new Error("Google returned HTTP " + response.status);
+  const html = await response.text();
+  const results = [];
+  const seen = new Set();
+  const blocks = html.split(/<div class="MjjYud"/i).slice(1, 12);
+  for (const block of blocks) {
+    const match = block.match(/<a href="(https?:[^"]+)"/i);
+    if (!match) continue;
+    let target;
+    try { target = new URL(match[1]); } catch { continue; }
+    if (!/^https?:$/.test(target.protocol) || /google\\.com$/.test(target.hostname)) continue;
+    const titleMatch = block.match(/<h3[^>]*>([\\s\\S]*?)<\\/h3>/i);
+    const snippetMatch = block.match(/<div class="(?:VwiC3b|yXK7lf|s3v9rd)[^"]*"[^>]*>([\\s\\S]*?)<\\/div>/i);
+    const title = decodeHtml(titleMatch?.[1] || target.hostname);
+    const snippet = decodeHtml(snippetMatch?.[1] || "");
+    if (seen.has(target.href)) continue;
+    seen.add(target.href);
+    results.push({ title, url: target.href, snippet });
+  }
+  return results;
+}
+
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
@@ -46,6 +79,16 @@ export default {
     let body;
     try { body = await request.json(); } catch {
       return json({ error: "Invalid JSON body." }, 400, allowedOrigin);
+    }
+    if (body.action === "search") {
+      const query = String(body.query || "").trim().slice(0, 240);
+      if (!query) return json({ results: [] }, 200, allowedOrigin);
+      try {
+        const results = await googleSearch(query);
+        return json({ results, provider: "Google Search" }, 200, allowedOrigin);
+      } catch (error) {
+        return json({ error: "Google search failed.", detail: String(error?.message || error).slice(0, 240), results: [] }, 502, allowedOrigin);
+      }
     }
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 14) {
       return json({ error: "Provide between 1 and 14 chat messages." }, 400, allowedOrigin);
