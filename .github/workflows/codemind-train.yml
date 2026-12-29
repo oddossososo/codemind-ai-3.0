@@ -43,8 +43,18 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Validate starter curriculum
-        run: python training/prepare_data.py training/data/starter.jsonl
+      - name: Assemble scorer-guided learning dataset
+        run: |
+          cp training/data/starter.jsonl training-data.jsonl
+          if [ -f training/data/scorer-learning.jsonl ]; then
+            cat training/data/scorer-learning.jsonl >> training-data.jsonl
+            echo "Included user-approved scorer examples."
+          else
+            echo "No scorer-learning.jsonl found; using starter curriculum only."
+          fi
+
+      - name: Validate training curriculum
+        run: python training/prepare_data.py training-data.jsonl
 
       - name: Run model and tokenizer tests
         run: python -m unittest discover -s tests -v
@@ -54,7 +64,7 @@ jobs:
           TRAIN_STEPS: ${{ inputs.steps || '200' }}
         run: |
           python training/train.py \
-            --data training/data/starter.jsonl \
+            --data training-data.jsonl \
             --output checkpoints/codemind-starter \
             --steps "$TRAIN_STEPS" \
             --batch-size 2 \
