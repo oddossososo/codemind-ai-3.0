@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "training"))
 
 from architecture import CodeMindMoE, ModelConfig, estimate_parameters
 from tokenizer import CodeMindTokenizer, VOCAB_SIZE
+from word_lexicon import WordLexicon
 from prepare_data import validate
 
 
@@ -43,6 +44,16 @@ class CodeMindModelTests(unittest.TestCase):
         layer(x).sum().backward()
         self.assertIsNotNone(layer.weight.grad)
         self.assertGreater(layer.weight.grad.abs().sum().item(), 0)
+
+    def test_word_lexicon_weighted_relations_learn(self):
+        lexicon = WordLexicon([{"word": "apple", "definition": "a fruit", "pos": "n",
+            "relations": [{"word": "fruit", "type": "hypernym", "strength": 0.78},
+                          {"word": "pear", "type": "similar", "strength": 0.48}]}])
+        self.assertEqual(lexicon.definition("APPLE"), "a fruit")
+        self.assertEqual(lexicon.related("apple")[0]["word"], "fruit")
+        before = lexicon.related("apple")[0]["strength"]
+        self.assertTrue(lexicon.adjust("apple", "fruit", reward=1.0))
+        self.assertGreater(lexicon.related("apple")[0]["strength"], before)
 
     def test_config_rejects_invalid_expert_count(self):
         config = ModelConfig(vocab_size=VOCAB_SIZE, hidden_size=128, num_layers=1,
