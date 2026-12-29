@@ -1124,7 +1124,7 @@ async function fetchGeometryDashWikiResults(query) {
 
 async function searchWithDashTools(query) {
   const { Worker } = require("worker_threads");
-  const workerSource = String.raw\`
+  const workerSource = String.raw`
     const { parentPort, workerData } = require("worker_threads");
     (async () => {
       try {
@@ -1137,7 +1137,7 @@ async function searchWithDashTools(query) {
         parentPort.postMessage({ ok: false, error: String(error?.message || error) });
       }
     })();
-  \`;
+  `;
   return new Promise((resolve, reject) => {
     const worker = new Worker(workerSource, { eval: true, workerData: { query } });
     let settled = false;
