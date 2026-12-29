@@ -42,3 +42,17 @@ Use reviewed, licensed datasets with source and license metadata. Keep held-out 
 ## Geometry Dash data providers
 
 The server's `/api/gd` level-search action uses GDBrowser as its primary source and also queries `dashtools@1.0.8` as a secondary source. DashTools candidates are individually checked against GDBrowser before being returned, so an unverified candidate is never presented as a confirmed level. DashTools is an experimental community library; its server requests run in an isolated worker with a timeout so a failed request cannot take down the main API process.
+
+
+## Word dictionary and learned associations
+
+CodeMind now includes word-level lexical memory in \`model/word_lexicon.py\`.
+The training workflow builds a 50,000-word dictionary from Princeton WordNet 3.0,
+including definitions, synonyms, hypernyms, hyponyms, similar words and antonyms.
+Relations start with different strengths and can be adjusted using reviewed
+feedback through \`WordLexicon.adjust()\`. Definitions and weighted relations are
+also added to the language training curriculum.
+
+The dictionary is separate from the byte tokenizer and does not itself provide
+pretrained understanding. WordNet licensing and attribution:
+https://wordnet.princeton.edu/license-and-commercial-use
