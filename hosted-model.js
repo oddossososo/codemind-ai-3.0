@@ -1,17 +1,73 @@
-/* Hosted AI client for GitHub Pages.
-   Uses Pollinations' public, keyless Classic text endpoint.
-   No browser model download, WebGPU, API key, or user account is required. */
+/* CodeMind hosted inference with anonymous provider failover.
+   No model downloads, API keys, accounts, or personal server required.
+   Public free endpoints can change or impose shared limits. */
 (() => {
   "use strict";
 
-  const ENDPOINT = "https://text.pollinations.ai/openai";
-  const MODEL = "openai";
+  const PROVIDERS = [
+    {
+      name: "GrexLabs",
+      endpoint: "https://www.grexlabs.in/api/v1/chat/completions",
+      model: "auto:free"
+    },
+    {
+      name: "LLM7",
+      endpoint: "https://api.llm7.io/v1/chat/completions",
+      model: "gpt-oss:20b"
+    },
+    {
+      name: "Kilo Gateway",
+      endpoint: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "nvidia/nemotron-3.5-super-vl:free",
+      extra: { reasoning: { enabled: false } }
+    }
+  ];
+
   let activeRequests = 0;
+  let preferredProvider = 0;
+
+  async function callProvider(provider, messages, signal) {
+    const response = await fetch(provider.endpoint, {
+      method: "POST",
+      mode: "cors",
+      credentials: "omit",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        model: provider.model,
+        messages,
+        temperature: 0.55,
+        max_tokens: 1800,
+        stream: false,
+        ...(provider.extra || {})
+      }),
+      signal
+    });
+
+    const raw = await response.text();
+    let data;
+    try { data = JSON.parse(raw); } catch { data = null; }
+
+    if (!response.ok) {
+      const detail = data?.error?.message || data?.error || data?.message || raw.slice(0, 180);
+      throw new Error("HTTP " + response.status + (detail ? " — " + String(detail) : ""));
+    }
+
+    const answer = data?.choices?.[0]?.message?.content ||
+      data?.choices?.[0]?.text || data?.reply || data?.text ||
+      (typeof data === "string" ? data : "");
+    if (typeof answer !== "string" || !answer.trim()) {
+      throw new Error("Provider returned an empty answer.");
+    }
+    return answer.trim();
+  }
 
   async function generate({conversation = [], context = "", webResults = [], onProgress = () => {}} = {}) {
-    const history = Array.isArray(conversation) ? conversation.filter(item =>
-      item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string"
-    ).slice(-12).map(item => ({ role: item.role, content: item.content.slice(0, 5000) })) : [];
+    const history = Array.isArray(conversation)
+      ? conversation.filter(item =>
+          item && (item.role === "user" || item.role === "assistant") &&
+          typeof item.content === "string"
+        ).slice(-12).map(item => ({ role: item.role, content: item.content.slice(0, 5000) }))
+      : [];
 
     if (!history.some(item => item.role === "user")) return "What would you like to work on?";
     if (activeRequests) throw new Error("A reply is already being generated. Please wait for it to finish.");
@@ -36,42 +92,33 @@
 
     activeRequests++;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 90000);
-    try {
-      onProgress("Connecting to hosted AI…");
-      const response = await fetch(ENDPOINT, {
-        method: "POST",
-        mode: "cors",
-        credentials: "omit",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
-          model: MODEL,
-          messages: [{ role: "system", content: system }, ...history],
-          private: true,
-          temperature: 0.55,
-          max_tokens: 1400
-        }),
-        signal: controller.signal
-      });
+    const timeout = setTimeout(() => controller.abort(), 35000);
+    const failures = [];
 
-      const raw = await response.text();
-      let data = null;
-      try { data = JSON.parse(raw); } catch { /* Classic endpoint may return plain text. */ }
-      if (!response.ok) {
-        const detail = data?.error?.message || data?.error || data?.message || raw.slice(0, 240);
-        throw new Error("Hosted AI returned HTTP " + response.status + (detail ? ": " + String(detail) : "."));
+    try {
+      const messages = [{ role: "system", content: system }, ...history];
+      for (let offset = 0; offset < PROVIDERS.length; offset++) {
+        const index = (preferredProvider + offset) % PROVIDERS.length;
+        const provider = PROVIDERS[index];
+        try {
+          onProgress("Connecting to " + provider.name + "…");
+          const answer = await callProvider(provider, messages, controller.signal);
+          preferredProvider = index;
+          onProgress("Reply received from " + provider.name + ".");
+          return answer;
+        } catch (error) {
+          failures.push(provider.name + ": " + (error.message || "request failed"));
+          if (error.name === "AbortError") break;
+        }
       }
-      const answer = typeof data === "string" ? data :
-        data?.choices?.[0]?.message?.content || data?.reply || data?.text || raw;
-      if (typeof answer !== "string" || !answer.trim()) {
-        throw new Error("The hosted AI returned an empty response. Please try again.");
-      }
-      onProgress("Reply received.");
-      return answer.trim();
+      throw new Error(
+        "All free AI providers are unavailable right now. " +
+        failures.join(" | ") +
+        ". Please try again in a little while."
+      );
     } catch (error) {
-      if (error.name === "AbortError") throw new Error("The hosted AI took too long to respond. Please try again.");
-      if (error instanceof TypeError) {
-        throw new Error("Could not reach the free hosted AI service. It may be temporarily unavailable or blocking requests. Please try again later.");
+      if (error.name === "AbortError") {
+        throw new Error("The AI providers took too long to respond. Please try again.");
       }
       throw error;
     } finally {
@@ -82,6 +129,6 @@
 
   window.CodeMindHostedModel = Object.freeze({
     generate,
-    getActiveModel: () => "Hosted AI (Pollinations)"
+    getActiveModel: () => "Hosted AI (automatic provider failover)"
   });
 })();
