@@ -9,14 +9,14 @@ const newsButton = document.querySelector("#newsButton");
 const composerWrap = document.querySelector(".composer-wrap");
 const activeRepoSelect = document.querySelector("#activeRepoSelect");
 const REPO_STORAGE_KEY = "codemind-selected-repo-v1";
-let activeGithubRepo = localStorage.getItem(REPO_STORAGE_KEY) || "";
+let activeGithubRepo = ""; localStorage.removeItem(REPO_STORAGE_KEY);
 const sendButton = document.querySelector("#sendButton");
 const imageButton = document.querySelector("#imageButton");
 const toast = document.querySelector("#toast");
 const STORAGE_KEY = "codemind-chat-v1";
 const CHATS_KEY = "codemind-chats-v1";
 const CURRENT_CHAT_KEY = "codemind-current-chat-v1";
-const API_BASE_URL = "https://codemind-ai-l8ix.onrender.com";
+const WORKER_API_URL = "https://codemind-ai-api.codemind-ai.workers.dev/";
 const modelStatusLine = document.querySelector("#modelStatusLine");
 const modelStatusName = document.querySelector("#modelStatusName");
 const modelStatusDetail = document.querySelector("#modelStatusDetail");
@@ -242,93 +242,7 @@ function setBusy(value) {
   sendButton.innerHTML = value ? '<span class="typing">···</span>' : '<span>↑</span>';
 }
 
-function showChatLimitDialog(retryText) {
-  const existing = document.querySelector(".chat-limit-overlay");
-  if (existing) return;
-  const overlay = document.createElement("div");
-  overlay.className = "chat-limit-overlay";
-  overlay.setAttribute("role", "presentation");
-  const dialog = document.createElement("section");
-  dialog.className = "chat-limit-dialog";
-  dialog.setAttribute("role", "dialog");
-  dialog.setAttribute("aria-modal", "true");
-  dialog.setAttribute("aria-labelledby", "chatLimitTitle");
-  const eyebrow = document.createElement("div");
-  eyebrow.className = "chat-limit-eyebrow";
-  eyebrow.textContent = "HOURLY MESSAGE LIMIT";
-  const title = document.createElement("h2");
-  title.id = "chatLimitTitle";
-  title.textContent = "100 messages used";
-  const description = document.createElement("p");
-  description.textContent = "You've reached the hourly message limit. Enter your access code on the keypad to unlock chat for 24 hours.";
-  const status = document.createElement("p");
-  status.className = "chat-limit-status";
-  status.setAttribute("role", "status");
-  const display = document.createElement("div");
-  display.className = "chat-limit-display";
-  display.setAttribute("aria-label", "Access code entry");
-  display.textContent = "— — — —";
-  let digits = "";
-  const paint = () => { display.textContent = digits.padEnd(4, "—").split("").join(" "); };
-  const keypad = document.createElement("div");
-  keypad.className = "chat-limit-keypad";
-  const addKey = (label, action, extraClass = "") => {
-    const key = document.createElement("button");
-    key.type = "button";
-    key.className = "chat-limit-key " + extraClass;
-    key.textContent = label;
-    key.addEventListener("click", action);
-    keypad.appendChild(key);
-  };
-  for (const digit of ["1","2","3","4","5","6","7","8","9"]) {
-    addKey(digit, () => { if (digits.length < 4) digits += digit; paint(); status.textContent = ""; });
-  }
-  addKey("Clear", () => { digits = ""; paint(); status.textContent = ""; }, "wide");
-  addKey("0", () => { if (digits.length < 4) digits += "0"; paint(); status.textContent = ""; });
-  addKey("⌫", () => { digits = digits.slice(0, -1); paint(); status.textContent = ""; }, "utility");
-  const unlock = document.createElement("button");
-  unlock.type = "button";
-  unlock.className = "chat-limit-unlock";
-  unlock.textContent = "Unlock chat";
-  unlock.disabled = true;
-  unlock.addEventListener("click", async () => {
-    if (digits.length !== 4) return;
-    unlock.disabled = true;
-    status.textContent = "Checking access code…";
-    try {
-      const response = await fetch(API_BASE_URL + "/api/chat/unlock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ code: digits })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Access code rejected.");
-      overlay.remove();
-      input.value = retryText;
-      resizeInput();
-      input.focus();
-      showToast("Chat unlocked for 24 hours. Press send to retry your message.");
-    } catch (error) {
-      digits = "";
-      paint();
-      status.textContent = error.message;
-      unlock.disabled = false;
-    }
-  });
-  const updateUnlock = () => { unlock.disabled = digits.length !== 4; };
-  keypad.addEventListener("click", updateUnlock);
-  const close = document.createElement("button");
-  close.type = "button";
-  close.className = "chat-limit-close";
-  close.textContent = "Close";
-  close.addEventListener("click", () => overlay.remove());
-  dialog.append(eyebrow, title, description, display, keypad, status, unlock, close);
-  overlay.appendChild(dialog);
-  overlay.addEventListener("click", event => { if (event.target === overlay) overlay.remove(); });
-  document.body.appendChild(overlay);
-  paint();
-}
+// Legacy server-side hourly-unlock flow retired.
 
 function renderAgentRunDetails(data) {
   if (!data || (!data.plan && !Array.isArray(data.agents))) return;
@@ -557,11 +471,8 @@ async function sendMessage(text) {
       localStorage.setItem(REPO_STORAGE_KEY, activeGithubRepo);
       activeRepoSelect.value = activeGithubRepo;
     } catch (error) {
-      if (error.status === 401) {
-        localStorage.setItem("codemind-pending-github-message-v1", content);
-        window.location.href = API_BASE_URL + "/auth/github";
-        return;
-      }
+      showToast(error.message || "GitHub workspace integration is retired.");
+      return;
       showToast(error.message || "Couldn't connect to that repository.");
       return;
     }
@@ -577,9 +488,9 @@ async function sendMessage(text) {
       const projectRelated = isProjectRelatedRequest(content) || Boolean(linkOnlyMessage && priorEditIntent);
     const asksForEdit = /\b(fix|change|edit|update|add|remove|implement|build|create|make|write|improve|enhance|upgrade|rewrite|refactor|modify|repair|patch|optimize|style|restyle|redesign|modernize)\b/i.test(editInstruction) &&
       (isProjectRelatedRequest(editInstruction) || Boolean(activeGithubRepo));
-    const useAgentMode = agentModeEnabled;
+    const useAgentMode = false;
     if (useAgentMode) window.lastAgentRun = null;
-    const useEditWorkflow = Boolean(!useAgentMode && activeGithubRepo && asksForEdit);
+    const useEditWorkflow = false;
     const useRepositoryContext = Boolean(activeGithubRepo && projectRelated);
     let webResults = [];
     const recentUserContext = messages.slice(-8).filter(item => item.role === "user").map(item => item.content).join(" ");
@@ -591,10 +502,10 @@ async function sendMessage(text) {
           ? "Checking trusted science sources···"
           : researchPlan?.type === "video" ? "Finding relevant YouTube videos···"
           : researchPlan?.type === "research" ? "Gathering research sources···" : "Searching the web···";
-        const searchResponse = await fetch(API_BASE_URL + "/api/search", {
+        const searchResponse = await fetch(WORKER_API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: correctSearchSpelling(researchPlan?.query || content) })
+          body: JSON.stringify({ action: "search", query: correctSearchSpelling(researchPlan?.query || content) })
         });
         const searchData = await searchResponse.json().catch(() => ({}));
         if (searchResponse.ok && Array.isArray(searchData.results)) {
@@ -640,7 +551,7 @@ async function sendMessage(text) {
     } else {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          response = await fetch(API_BASE_URL + endpoint, requestOptions);
+          response = await Promise.reject(new Error("Agent Mode is retired; use normal Cloudflare chat."));
           break;
         } catch (networkError) {
           if (attempt === 2) throw networkError;
@@ -651,7 +562,7 @@ async function sendMessage(text) {
       data = await response.json().catch(() => ({}));
     }
     if (useEditWorkflow && response.status === 404) {
-      response = await fetch(API_BASE_URL + "/api/chat", {
+      response = await Promise.reject(new Error("The legacy GitHub chat endpoint is retired."))
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
         body: JSON.stringify({ messages: messages.slice(-20), preferences: preferenceContext, projectMemory: projectMemoryContext, ...(useRepositoryContext ? { githubRepo: activeGithubRepo } : {}), ...(webResults.length ? { webResults } : {}) })
       });
@@ -667,7 +578,7 @@ async function sendMessage(text) {
     if (useAgentMode && activeGithubRepo && asksForEdit) {
       pending.querySelector(".typing").textContent = "Preparing reviewable GitHub changes···";
       try {
-        const editResponse = await fetch(API_BASE_URL + "/api/github/chat-edit", {
+        const editResponse = await Promise.reject(new Error("The legacy GitHub edit endpoint is retired."))
           method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
           body: JSON.stringify({ repo: activeGithubRepo, messages: preferenceMessages, editInstruction, preferences: preferenceContext, projectMemory: projectMemoryContext, agentFollowup: true })
         });
@@ -689,13 +600,9 @@ async function sendMessage(text) {
     if (useEditWorkflow && data.edits?.length) chatEditResult = data.edits;
     if (useAgentMode) window.lastAgentRun = data;
   } catch (error) {
-    if (error.code === "CHAT_HOURLY_LIMIT") {
-      input.value = content;
-      resizeInput();
-      showChatLimitDialog(content);
-    } else {
+    {
       const connectionMessage = error instanceof TypeError || /failed to fetch|networkerror/i.test(error.message)
-        ? "Cannot reach the CodeMind server. The backend may be sleeping, offline, or not deployed yet. Check the server status above and try again."
+        ? "Cloudflare Workers AI could not be reached. Check the Worker deployment and try again."
         : "AI request failed: " + error.message;
 messages.push({ role: "assistant", content: connectionMessage + "\n\nGitHub connection is not required for normal chat." }); saveMessages();
     }
@@ -708,48 +615,12 @@ messages.push({ role: "assistant", content: connectionMessage + "\n\nGitHub conn
 }
 async function generateImage(prompt) {
   const content = String(prompt || "").trim();
-  if (!content || busy) {
-    if (!content) showToast("Describe the image you want first.");
-    return;
-  }
-  setBusy(true);
-  imageButton.disabled = true;
-  imageButton.textContent = "Generating…";
+  if (!content) { showToast("Describe the image you want first."); return; }
   messages.push({ role: "user", content: "Generate an image: " + content });
-  saveMessages();
-  render();
-  const pending = document.createElement("article");
-  pending.className = "message";
-  pending.innerHTML = '<div class="message-avatar">G</div><div class="message-content"><div class="message-role">CODEMIND AI</div><div class="message-text typing">Creating your image···</div></div>';
-  messagesEl.appendChild(pending);
-  try {
-    const response = await fetch(API_BASE_URL + "/api/images/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: content })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Image generation failed (HTTP " + response.status + ").");
-    if (typeof data.imageUrl !== "string" || !/^https:\/\//i.test(data.imageUrl)) {
-      throw new Error("The image provider returned no usable image URL.");
-    }
-    const remaining = Number.isInteger(data.remainingToday) ? data.remainingToday : null;
-    const imageMessage = remaining === null
-      ? "Here's your generated image."
-      : "Here's your generated image. " + remaining + " free " + (remaining === 1 ? "image" : "images") + " remaining today.";
-    messages.push({ role: "assistant", content: imageMessage, imageUrl: data.imageUrl });
-    saveMessages();
-  } catch (error) {
-    messages.push({ role: "assistant", content: "Image generation failed: " + error.message });
-    saveMessages();
-  } finally {
-    imageButton.disabled = false;
-    imageButton.textContent = "✧ Imagine";
-    setBusy(false);
-    render();
-    input.focus();
-  }
+  messages.push({ role: "assistant", content: "Image generation is unavailable because its legacy server endpoint has been retired." });
+  saveMessages(); render();
 }
+
 imageButton.addEventListener("click", () => {
   const prompt = input.value.trim();
   if (!prompt) {
@@ -797,18 +668,9 @@ document.querySelector("#clearChat").addEventListener("click", () => {
   showToast("Conversation cleared from this browser.");
 });
 
-async function githubFetch(path) {
-  const response = await fetch(API_BASE_URL + path, { credentials: "include" });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) { const error = new Error(data.error || "GitHub request failed."); error.status = response.status; throw error; }
-  return data;
-}
-async function githubPost(path, body) {
-  const response = await fetch(API_BASE_URL + path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "GitHub request failed.");
-  return data;
-}
+async function githubFetch() { throw new Error("GitHub workspace integration is retired. Normal chat works without it."); }
+async function githubPost() { throw new Error("GitHub workspace integration is retired. Normal chat works without it."); }
+
 async function loadRepositories() {
   const data = await githubFetch("/api/github/repos");
   const options = data.repositories.map(repo => '<option value="' + escapeHTML(repo.full_name) + '">' + escapeHTML(repo.full_name) + (repo.private ? " · private" : "") + '</option>').join("");
@@ -926,7 +788,7 @@ async function refreshGithubWorkspace() {
   }
 }
 document.querySelector("#connectGithub").addEventListener("click", () => {
-  window.location.href = API_BASE_URL + "/auth/github";
+  showToast("GitHub OAuth is retired. Normal chat does not require a GitHub connection.");
 });
 document.querySelector("#refreshGithub").addEventListener("click", refreshGithubWorkspace);
 document.querySelector("#runGithubDiagnostics").addEventListener("click", async () => {
@@ -965,9 +827,9 @@ document.querySelector("#smartSearchForm").addEventListener("submit", async even
   status.textContent = "Searching available sources…";
   resultsEl.replaceChildren();
   try {
-    const response = await fetch(API_BASE_URL + "/api/search", {
+    const response = await fetch(WORKER_API_URL, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query })
+      body: JSON.stringify({ action: "search", query })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Search failed.");
@@ -1170,11 +1032,7 @@ if (startupParams.get("github") === "connected") {
 } else {
   loadRepositories().catch(error => {
     // A saved repository URL means the user expects this conversation to stay connected.
-    if (error.status === 401 && activeGithubRepo) {
-      window.location.href = API_BASE_URL + "/auth/github";
-      return;
-    }
-    showToast("GitHub connection unavailable: " + (error.message || "Check the backend deployment."));
+    showToast("GitHub workspace integration is retired. Normal chat remains available.");
   });
 }
 render();
@@ -1271,7 +1129,7 @@ render();
 (function initSharedLiveChat() {
   const button = document.querySelector("#guestInboxButton");
   if (!button) return;
-  const API = API_BASE_URL + "/api/live-chat";
+  const API = null; // Legacy shared live chat is disabled.
   const USER_KEY = "codemind-account-username-v1";
   const ID_KEY = "codemind-live-chat-guest-id-v1";
   let guestId = localStorage.getItem(ID_KEY);
@@ -1327,6 +1185,7 @@ render();
     if (nearBottom) list.scrollTop = list.scrollHeight;
   }
   async function refresh() {
+    if (!API) { const count = document.querySelector("#liveRoomCount"); if (count) count.textContent = "Live chat retired"; return; }
     try {
       const response = await fetch(API, { cache: "no-store" });
       if (!response.ok) throw new Error("Live chat is unavailable.");
@@ -1338,6 +1197,7 @@ render();
     }
   }
   async function send() {
+    if (!API) { if (typeof showToast === "function") showToast("Shared live chat is retired."); return; }
     const field = document.querySelector("#liveRoomInput");
     const submit = document.querySelector("#liveRoomSend");
     const message = field?.value.trim();
@@ -1654,7 +1514,8 @@ renderProjectMemory();
     result.hidden = true;
     result.textContent = "";
     try {
-      const response = await fetch(API_BASE_URL + "/api/essay-score", {
+      throw new Error("The server-backed scorer has been retired. Local learning export is still available.");
+      /* const response = await fetch("/api/essay-score", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1682,7 +1543,7 @@ renderProjectMemory();
       result.textContent = JSON.stringify(evaluation, null, 2);
       result.hidden = false;
       status.textContent = "Evaluation complete · " + evaluation.scores.total + "/100" +
-        (evaluation.is_provisional ? " · provisional" : "");
+        (evaluation.is_provisional ? " · provisional" : ""); */
     } catch (error) {
       status.textContent = error.message || "Could not score this submission.";
     } finally {
