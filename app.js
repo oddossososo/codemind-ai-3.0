@@ -636,7 +636,7 @@ async function sendMessage(text) {
     if (endpoint === "/api/ai") {
       data.reply = await generateHostedAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
         message => { pending.querySelector(".typing").textContent = message || "Thinking…"; });
-      data.provider = "Pollinations hosted AI";
+      data.provider = "Cloudflare Workers AI";
     } else {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
