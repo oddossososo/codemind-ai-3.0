@@ -634,7 +634,7 @@ async function sendMessage(text) {
     let data = {};
     let editRouteFallback = false;
     if (endpoint === "/api/ai") {
-      data.reply = await generateLocalAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
+      data.reply = await generateHostedAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
         message => { pending.querySelector(".typing").textContent = message || "Thinking…"; });
       data.provider = "Pollinations hosted AI";
     } else {
