@@ -448,8 +448,8 @@ function isProjectRelatedRequest(text) {
 }
 
 // Hosted inference: the browser sends chat to a free public AI endpoint.
-async function generateLocalAIReply(conversation, preferences, projectMemory, webResults, onProgress) {
-  const hostedModel = window.CodeMindLocalModel;
+async function generateHostedAIReply(conversation, preferences, projectMemory, webResults, onProgress) {
+  const hostedModel = window.CodeMindHostedModel;
   if (!hostedModel || typeof hostedModel.generate !== "function") {
     throw new Error("The hosted AI client did not load. Refresh the page and try again.");
   }
@@ -615,7 +615,7 @@ async function sendMessage(text) {
       "\nURL: " + String(source.url || "").slice(0, 500) +
       "\nSnippet: " + String(source.snippet || "").slice(0, 1400)
     ).join("\n\n");
-    // Normal chat runs locally in the browser. Remote routes are reserved for explicit Agent Mode and reviewed GitHub edits.
+    // Normal chat runs on the free hosted endpoint. Remote workspace routes are reserved for explicit Agent Mode and reviewed GitHub edits.
     const endpoint = useAgentMode ? "/api/agent/run" :
       (useEditWorkflow ? "/api/github/chat-edit" : "/api/ai");
     const preferenceMessages = messages.slice(useEditWorkflow ? -12 : -10).map(item => ({ ...item }));
@@ -635,8 +635,8 @@ async function sendMessage(text) {
     let editRouteFallback = false;
     if (endpoint === "/api/ai") {
       data.reply = await generateLocalAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
-        message => { pending.querySelector(".typing").textContent = message || "Thinking locally…"; });
-      data.provider = "Local WebGPU";
+        message => { pending.querySelector(".typing").textContent = message || "Thinking…"; });
+      data.provider = "Pollinations hosted AI";
     } else {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
