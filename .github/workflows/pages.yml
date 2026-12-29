@@ -24,7 +24,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p site
-          cp index.html app.js styles.css site/
+          cp index.html app.js styles.css knowledge-base.js local-chat.js hosted-model.js site/
           touch site/.nojekyll
           cat > site/404.html <<'EOF'
           <!doctype html>
