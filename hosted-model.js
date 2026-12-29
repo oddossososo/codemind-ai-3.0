@@ -1,65 +1,11 @@
-/* CodeMind hosted inference with anonymous provider failover.
-   No model downloads, API keys, accounts, or personal server required.
-   Public free endpoints can change or impose shared limits. */
+/* CodeMind AI hosted chat through its Cloudflare Worker API.
+   The browser calls one same-origin-allowlisted endpoint; the Worker handles
+   free-provider failover server-side, avoiding browser CORS restrictions. */
 (() => {
   "use strict";
 
-  const PROVIDERS = [
-    {
-      name: "GrexLabs",
-      endpoint: "https://www.grexlabs.in/api/v1/chat/completions",
-      model: "auto:free"
-    },
-    {
-      name: "LLM7",
-      endpoint: "https://api.llm7.io/v1/chat/completions",
-      model: "gpt-oss:20b"
-    },
-    {
-      name: "Kilo Gateway",
-      endpoint: "https://api.kilo.ai/api/gateway/chat/completions",
-      model: "nvidia/nemotron-3.5-super-vl:free",
-      extra: { reasoning: { enabled: false } }
-    }
-  ];
-
+  const API_URL = "https://codemind-ai-api.codemind-ai.workers.dev/";
   let activeRequests = 0;
-  let preferredProvider = 0;
-
-  async function callProvider(provider, messages, signal) {
-    const response = await fetch(provider.endpoint, {
-      method: "POST",
-      mode: "cors",
-      credentials: "omit",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({
-        model: provider.model,
-        messages,
-        temperature: 0.55,
-        max_tokens: 1800,
-        stream: false,
-        ...(provider.extra || {})
-      }),
-      signal
-    });
-
-    const raw = await response.text();
-    let data;
-    try { data = JSON.parse(raw); } catch { data = null; }
-
-    if (!response.ok) {
-      const detail = data?.error?.message || data?.error || data?.message || raw.slice(0, 180);
-      throw new Error("HTTP " + response.status + (detail ? " — " + String(detail) : ""));
-    }
-
-    const answer = data?.choices?.[0]?.message?.content ||
-      data?.choices?.[0]?.text || data?.reply || data?.text ||
-      (typeof data === "string" ? data : "");
-    if (typeof answer !== "string" || !answer.trim()) {
-      throw new Error("Provider returned an empty answer.");
-    }
-    return answer.trim();
-  }
 
   async function generate({conversation = [], context = "", webResults = [], onProgress = () => {}} = {}) {
     const history = Array.isArray(conversation)
@@ -92,30 +38,39 @@
 
     activeRequests++;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 35000);
-    const failures = [];
+    const timeout = setTimeout(() => controller.abort(), 30000);
 
     try {
-      const messages = [{ role: "system", content: system }, ...history];
-      for (let offset = 0; offset < PROVIDERS.length; offset++) {
-        const index = (preferredProvider + offset) % PROVIDERS.length;
-        const provider = PROVIDERS[index];
-        try {
-          onProgress("Connecting to " + provider.name + "…");
-          const answer = await callProvider(provider, messages, controller.signal);
-          preferredProvider = index;
-          onProgress("Reply received from " + provider.name + ".");
-          return answer;
-        } catch (error) {
-          failures.push(provider.name + ": " + (error.message || "request failed"));
-          if (error.name === "AbortError") break;
-        }
+      onProgress("Connecting to CodeMind's Cloudflare API…");
+      const response = await fetch(API_URL, {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({
+          messages: [{ role: "system", content: system }, ...history],
+          max_tokens: 1500
+        }),
+        signal: controller.signal
+      });
+
+      const raw = await response.text();
+      let data;
+      try { data = JSON.parse(raw); } catch { data = null; }
+
+      if (!response.ok) {
+        const detail = data?.error || data?.message || raw.slice(0, 240);
+        throw new Error("Cloud AI request failed (HTTP " + response.status + ")" +
+          (detail ? ": " + String(detail) : ""));
       }
-      throw new Error(
-        "All free AI providers are unavailable right now. " +
-        failures.join(" | ") +
-        ". Please try again in a little while."
-      );
+
+      const answer = data?.choices?.[0]?.message?.content;
+      if (typeof answer !== "string" || !answer.trim()) {
+        throw new Error("The Cloudflare API returned an empty answer.");
+      }
+
+      onProgress("Reply received" + (data.provider ? " from " + data.provider : "") + ".");
+      return answer.trim();
     } catch (error) {
       if (error.name === "AbortError") {
         throw new Error("The AI providers took too long to respond. Please try again.");
@@ -129,6 +84,6 @@
 
   window.CodeMindHostedModel = Object.freeze({
     generate,
-    getActiveModel: () => "Hosted AI (automatic provider failover)"
+    getActiveModel: () => "Cloudflare API · free-provider failover"
   });
 })();
