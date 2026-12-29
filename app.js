@@ -23,8 +23,8 @@ const modelStatusDetail = document.querySelector("#modelStatusDetail");
 function refreshModelStatus() {
   if (!modelStatusLine) return;
   modelStatusLine.classList.add("is-online");
-  modelStatusName.textContent = "Hosted AI";
-  modelStatusDetail.textContent = "No download · free public endpoint";
+  modelStatusName.textContent = "Cloudflare Workers AI";
+  modelStatusDetail.textContent = "Hosted model · no download";
 }
 refreshModelStatus();
 let currentChatId = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-" + Date.now().toString(36);
