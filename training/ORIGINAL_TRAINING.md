@@ -31,3 +31,17 @@ generation/evaluation path are still required.
 The chat renderer supports headings, paragraphs, bold and italic text, inline
 code, fenced code blocks, ordered and unordered lists, blockquotes, horizontal
 rules, tables, and HTTP(S) links. Model prompts also request Markdown output.
+
+
+## Scorer-guided learning
+
+The Scorer page can save a scored submission to browser-local storage only after
+the user ticks the ownership/permission checkbox and clicks **Save scored
+example**. **Export learning JSONL** downloads those approved records.
+
+To include the examples in a GitHub Actions training run, add the exported file
+as `training/data/scorer-learning.jsonl` in the repository. The workflow
+combines it with the starter curriculum, validates the provenance fields, and
+trains on the combined dataset. Do not add private, identifying, or third-party
+work without permission. Scorer scores and feedback are training signals, not
+proof that an answer is correct; review examples before committing them.
