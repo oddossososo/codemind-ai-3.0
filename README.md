@@ -1,6 +1,6 @@
 # CodeMind AI
 
-A coding-focused AI workspace with local browser chat and an independent-model development pipeline.
+A coding-focused AI workspace with on-device browser inference and an independent-model development pipeline.
 
 ## Original CodeMind training
 
@@ -29,3 +29,8 @@ Use reviewed, licensed datasets with source and license metadata. Keep held-out 
 ## Geometry Dash data providers
 
 The server's `/api/gd` level-search action uses GDBrowser as its primary source and also queries `dashtools@1.0.8` as a secondary source. DashTools candidates are individually checked against GDBrowser before being returned, so an unverified candidate is never presented as a confirmed level. DashTools is an experimental community library; its server requests run in an isolated worker with a timeout so a failed request cannot take down the main API process.
+
+
+## Local-first chat
+
+Normal chat runs in the browser with WebGPU through WebLLM and Qwen3 quantized models. Model files are downloaded by the browser on first use and inference runs on the user's device; normal chat does not call the Groq chat endpoint. A compatible browser/device with WebGPU and enough memory is required. Agent Mode and reviewed GitHub edit operations still use backend services. Web search also uses the backend search endpoint, but the resulting answer is generated locally.
