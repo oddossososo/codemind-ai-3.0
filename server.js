@@ -1121,11 +1121,52 @@ async function fetchGeometryDashWikiResults(query) {
     return { title, url: "https://geometrydash.wiki.gg/wiki/" + encodeURIComponent(title.replace(/ /g, "_")), extract, mentionedLevelIds: [...new Set(ids)] };
   }).filter(page => page.title);
 }
+
+async function searchWithDashTools(query) {
+  const { Worker } = require("worker_threads");
+  const workerSource = String.raw\`
+    const { parentPort, workerData } = require("worker_threads");
+    (async () => {
+      try {
+        const gd = await import("dashtools");
+        const client = new gd.GDClient(new gd.GDAccount());
+        client.searchLevels(workerData.query, {}, (data) => {
+          parentPort.postMessage({ ok: true, data });
+        }, {}, { timeout: 12000 });
+      } catch (error) {
+        parentPort.postMessage({ ok: false, error: String(error?.message || error) });
+      }
+    })();
+  \`;
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(workerSource, { eval: true, workerData: { query } });
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      worker.terminate().catch(() => {});
+      if (error) reject(error);
+      else resolve(value);
+    };
+    const timer = setTimeout(() => finish(new Error("DashTools search timed out.")), 15000);
+    worker.once("message", message => {
+      if (!message?.ok) return finish(new Error(message?.error || "DashTools search failed."));
+      finish(null, message.data);
+    });
+    worker.once("error", error => finish(error));
+    worker.once("exit", code => {
+      if (!settled && code !== 0) finish(new Error("DashTools worker exited unexpectedly (" + code + ")."));
+    });
+  });
+}
+
 app.get("/api/gd/health", (_req, res) => {
   res.json({
     provider: "GDBrowser",
     baseUrl: "https://gdbrowser.com/api/",
     supportedActions: ["level", "search", "profile", "daily", "weekly", "leaderboard"],
+    additionalProvider: "DashTools 1.0.8 (Geometry Dash server search; results cross-checked against GDBrowser)",
     note: "GDBrowser is a community API and may be unavailable or rate-limited. This endpoint reports configuration, not live uptime."
   });
 });
@@ -1145,8 +1186,40 @@ app.post("/api/gd", async (req, res) => {
       source = sourceBase + "level/" + encodeURIComponent(id);
     } else if (action === "search") {
       if (!query) return res.status(400).json({ error: "Enter a level name to search." });
-      data = await fetchGDBrowserLevelSearch(query);
-      source = sourceBase + "levels/search?name=" + encodeURIComponent(query);
+      const gdbrowserResults = await fetchGDBrowserLevelSearch(query);
+      let dashToolsResults = [];
+      let dashToolsStatus = "unavailable";
+      try {
+        const dashToolsResponse = await searchWithDashTools(query);
+        const candidates = Array.isArray(dashToolsResponse?.levels) ? dashToolsResponse.levels : [];
+        for (const candidate of candidates.slice(0, 10)) {
+          const candidateId = String(candidate?.id ?? "");
+          if (!/^\\d{1,12}$/.test(candidateId)) continue;
+          try {
+            const verified = await fetchGDBrowserLevel(candidateId);
+            if (verified && verified.name.trim().toLowerCase() === String(candidate?.name || "").trim().toLowerCase()) {
+              dashToolsResults.push({
+                name: verified.name,
+                id: verified.id,
+                author: verified.author,
+                url: verified.url,
+                searchSource: "DashTools + GDBrowser verification"
+              });
+            }
+          } catch (verifyError) {
+            console.warn("DashTools candidate verification failed:", candidateId, verifyError.message);
+          }
+        }
+        dashToolsStatus = "success";
+      } catch (dashToolsError) {
+        console.warn("DashTools search unavailable:", dashToolsError.message);
+        dashToolsStatus = "unavailable";
+      }
+      const combined = new Map();
+      for (const item of [...gdbrowserResults, ...dashToolsResults]) combined.set(String(item.id), item);
+      data = [...combined.values()];
+      source = sourceBase + "search/" + encodeURIComponent(query);
+      var providers = { gdbrowser: "success", dashtools: dashToolsStatus };
     } else if (action === "profile") {
       if (!query) return res.status(400).json({ error: "Enter a Geometry Dash username." });
       data = await fetchGDBrowserJSON("profile/" + encodeURIComponent(query), 60000);
@@ -1165,6 +1238,7 @@ app.post("/api/gd", async (req, res) => {
       action,
       data,
       source,
+      ...(action === "search" ? { providers } : {}),
       retrievedAt: new Date().toISOString()
     });
   } catch (error) {
