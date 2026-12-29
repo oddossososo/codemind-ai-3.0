@@ -1,66 +1,87 @@
-/* Dedicated local model bootstrap. This file is intentionally independent
-   from the offline Q&A helper so a helper error cannot disable model setup. */
+/* Hosted AI client for GitHub Pages.
+   Uses Pollinations' public, keyless Classic text endpoint.
+   No browser model download, WebGPU, API key, or user account is required. */
 (() => {
   "use strict";
-  let engine = null;
-  let loading = null;
-  let activeModel = "";
-  const candidates = ["Qwen3-1.7B-q4f16_1-MLC", "Qwen3-0.6B-q4f16_1-MLC"];
 
-  async function getEngine(onProgress = () => {}) {
-    if (engine) return engine;
-    if (!navigator.gpu) throw new Error("WebGPU is unavailable in this browser/device. Try a recent Chrome browser with WebGPU support.");
-    if (!loading) {
-      loading = (async () => {
-        onProgress("Loading local model runtime…");
-        const webllm = await import("https://esm.run/@mlc-ai/web-llm");
-        let lastError;
-        for (const modelId of candidates) {
-          try {
-            const instance = await webllm.CreateMLCEngine(modelId, {
-              initProgressCallback: info => onProgress("Downloading local model: " + String(info?.text || info?.progress || "please wait…"))
-            });
-            engine = instance;
-            activeModel = modelId;
-            return instance;
-          } catch (error) {
-            lastError = error;
-          }
-        }
-        throw lastError || new Error("No supported Qwen model could be loaded.");
-      })().catch(error => {
-        loading = null;
-        throw error;
-      });
-    }
-    return loading;
-  }
+  const ENDPOINT = "https://text.pollinations.ai/openai";
+  const MODEL = "openai";
+  let activeRequests = 0;
 
   async function generate({conversation = [], context = "", webResults = [], onProgress = () => {}} = {}) {
-    const userMessages = Array.isArray(conversation) ? conversation.filter(item =>
+    const history = Array.isArray(conversation) ? conversation.filter(item =>
       item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string"
-    ).slice(-12) : [];
-    if (!userMessages.some(item => item.role === "user")) return "What would you like to work on?";
-    const model = await getEngine(onProgress);
+    ).slice(-12).map(item => ({ role: item.role, content: item.content.slice(0, 5000) })) : [];
+
+    if (!history.some(item => item.role === "user")) return "What would you like to work on?";
+    if (activeRequests) throw new Error("A reply is already being generated. Please wait for it to finish.");
+
+    const research = Array.isArray(webResults) && webResults.length
+      ? "Research results (use only when relevant and cite their URLs):\n" +
+        webResults.slice(0, 6).map(item =>
+          "- " + String(item.title || "Source").slice(0, 180) +
+          " — " + String(item.url || "").slice(0, 500) +
+          "\n" + String(item.snippet || "").slice(0, 900)
+        ).join("\n")
+      : "";
+
     const system = [
-      "You are CodeMind AI, a helpful and accurate assistant running locally on the user's device.",
-      "Think carefully. Never invent facts, level IDs, citations, or code APIs. Say when uncertain.",
-      "Be direct and clear. For coding, provide practical, secure code and mention assumptions.",
-      "Use Markdown and concise explanations.",
-      context ? "Relevant user preferences and project context:\n" + String(context).slice(0, 7000) : "",
-      Array.isArray(webResults) && webResults.length ? "Research results; cite URLs when relevant:\n" + webResults.slice(0, 6).map(item => "- " + String(item.title || "Source") + " " + String(item.url || "") + "\n" + String(item.snippet || "").slice(0, 800)).join("\n") : ""
+      "You are CodeMind AI, a helpful coding-focused assistant.",
+      "Be accurate, direct, and practical. Never invent facts, IDs, APIs, citations, or completed actions.",
+      "For coding, give working code, check edge cases, and state uncertainty clearly.",
+      "Use Markdown. Do not claim you ran code or accessed a repository unless that actually happened.",
+      context ? "User preferences and project context:\n" + String(context).slice(0, 7000) : "",
+      research
     ].filter(Boolean).join("\n\n");
-    onProgress("Thinking locally with " + activeModel + "…");
-    const result = await model.chat.completions.create({
-      messages: [{role:"system",content:system}, ...userMessages.map(item => ({role:item.role,content:item.content.slice(0,4500)}))],
-      temperature: 0.65,
-      top_p: 0.9,
-      max_tokens: 1400
-    });
-    const answer = result?.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) throw new Error("The local model returned an empty response.");
-    return answer.trim();
+
+    activeRequests++;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    try {
+      onProgress("Connecting to hosted AI…");
+      const response = await fetch(ENDPOINT, {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [{ role: "system", content: system }, ...history],
+          private: true,
+          temperature: 0.55,
+          max_tokens: 1400
+        }),
+        signal: controller.signal
+      });
+
+      const raw = await response.text();
+      let data = null;
+      try { data = JSON.parse(raw); } catch { /* Classic endpoint may return plain text. */ }
+      if (!response.ok) {
+        const detail = data?.error?.message || data?.error || data?.message || raw.slice(0, 240);
+        throw new Error("Hosted AI returned HTTP " + response.status + (detail ? ": " + String(detail) : "."));
+      }
+      const answer = typeof data === "string" ? data :
+        data?.choices?.[0]?.message?.content || data?.reply || data?.text || raw;
+      if (typeof answer !== "string" || !answer.trim()) {
+        throw new Error("The hosted AI returned an empty response. Please try again.");
+      }
+      onProgress("Reply received.");
+      return answer.trim();
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("The hosted AI took too long to respond. Please try again.");
+      if (error instanceof TypeError) {
+        throw new Error("Could not reach the free hosted AI service. It may be temporarily unavailable or blocking requests. Please try again later.");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      activeRequests = Math.max(0, activeRequests - 1);
+    }
   }
 
-  window.CodeMindLocalModel = Object.freeze({generate, getActiveModel: () => activeModel});
+  window.CodeMindLocalModel = Object.freeze({
+    generate,
+    getActiveModel: () => "Hosted AI (Pollinations)"
+  });
 })();
