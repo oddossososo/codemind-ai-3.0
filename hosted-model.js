@@ -33,7 +33,9 @@
       const searchResponse = await fetch(API_URL, {
         method: "POST", mode: "cors", credentials: "omit",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ action: "search", query: history[history.length - 1].content.slice(0, 240) }),
+        body: JSON.stringify({ action: "search", query: /geometry dash|\bgd\b/i.test(history[history.length - 1].content)
+          ? history[history.length - 1].content.slice(0, 180) + " (site:gdbrowser.com OR site:geometrydash.wiki.gg)"
+          : history[history.length - 1].content.slice(0, 240) }),
         signal: AbortSignal.timeout(12000)
       });
       if (searchResponse.ok) {
@@ -49,6 +51,8 @@
       "You are CodeMind AI, a helpful coding-focused assistant.",
       "Be accurate, direct, and practical. Never invent facts, IDs, APIs, citations, or completed actions.",
       "For coding, give working code, check edge cases, and state uncertainty clearly.",
+      "Use the supplied Google Search results as live research. Cite the exact result URLs for factual claims. If Google returns no usable results, say live search was unavailable; never pretend you searched.",
+      "For Geometry Dash level-name-to-ID questions, use Google results from both GDBrowser and geometrydash.wiki.gg when available. GDBrowser must confirm that the exact level ID resolves and the creator matches. The Wiki is supporting context only and confirms an ID only if that exact numeric ID appears in retrieved page text. Never invent IDs; label uncertain matches as possible matches."
       "Use Markdown. Do not claim you ran code or accessed a repository unless that actually happened.",
       context ? "User preferences and project context:\n" + String(context).slice(0, 7000) : "",
       research
