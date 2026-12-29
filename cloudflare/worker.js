@@ -2,7 +2,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://codemind-ai-5vw.pages.dev",
   "https://oddossososo.github.io"
 ]);
-const MODEL = "@cf/zai-org/glm-5.2";
+const MODEL = "@cf/zai-org/glm-4.7-flash";
 
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
@@ -62,7 +62,8 @@ export default {
       const result = await env.AI.run(MODEL, {
         messages,
         max_tokens: Math.min(Math.max(Number(body.max_tokens) || 1200, 1), 1800),
-        temperature: 0.55
+        temperature: 0.55,
+        chat_template_kwargs: { enable_thinking: false }
       });
       const answer = typeof result?.response === "string" ? result.response :
         result?.choices?.[0]?.message?.content;
