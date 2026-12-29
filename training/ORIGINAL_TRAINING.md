@@ -45,3 +45,18 @@ combines it with the starter curriculum, validates the provenance fields, and
 trains on the combined dataset. Do not add private, identifying, or third-party
 work without permission. Scorer scores and feedback are training signals, not
 proof that an answer is correct; review examples before committing them.
+
+
+## Learnable sparse connections
+
+Each decoder layer includes a sparse feature-connection path. Every hidden feature
+has a small fixed set of candidate incoming links; their trainable weights start
+small and are adjusted by backpropagation. Useful links can grow stronger and
+unhelpful links can shrink. The mask keeps the layer sparse and prevents training
+from silently turning it into a dense layer.
+
+Important: the current CodeMind tokenizer is UTF-8 byte-level, so these are
+connections between learned hidden features, **not a literal word-to-word graph**.
+A true word association graph needs a word/subword tokenizer and a separate
+validated lexical-memory design. This addition does not create pretrained
+knowledge or connect the prototype checkpoint to website inference.
