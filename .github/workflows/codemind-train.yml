@@ -76,6 +76,8 @@ jobs:
 
       - name: Write training summary
         if: always()
+        env:
+          TRAIN_STEPS: ${{ inputs.steps || '200' }}
         run: |
           {
             echo "## CodeMind training"
