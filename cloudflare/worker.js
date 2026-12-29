@@ -8,7 +8,7 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 function decodeHtml(value) {
   return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+    .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 async function googleSearch(query) {
   const url = "https://www.google.com/search?udm=14&num=8&q=" + encodeURIComponent(query);
@@ -25,9 +25,9 @@ async function googleSearch(query) {
     if (!match) continue;
     let target;
     try { target = new URL(match[1]); } catch { continue; }
-    if (!/^https?:$/.test(target.protocol) || /google\\.com$/.test(target.hostname)) continue;
-    const titleMatch = block.match(/<h3[^>]*>([\\s\\S]*?)<\\/h3>/i);
-    const snippetMatch = block.match(/<div class="(?:VwiC3b|yXK7lf|s3v9rd)[^"]*"[^>]*>([\\s\\S]*?)<\\/div>/i);
+    if (!/^https?:$/.test(target.protocol) || /google\.com$/.test(target.hostname)) continue;
+    const titleMatch = block.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
+    const snippetMatch = block.match(/<div class="(?:VwiC3b|yXK7lf|s3v9rd)[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
     const title = decodeHtml(titleMatch?.[1] || target.hostname);
     const snippet = decodeHtml(snippetMatch?.[1] || "");
     if (seen.has(target.href)) continue;
