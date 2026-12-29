@@ -1194,7 +1194,7 @@ app.post("/api/gd", async (req, res) => {
         const candidates = Array.isArray(dashToolsResponse?.levels) ? dashToolsResponse.levels : [];
         for (const candidate of candidates.slice(0, 10)) {
           const candidateId = String(candidate?.id ?? "");
-          if (!/^\\d{1,12}$/.test(candidateId)) continue;
+          if (!/^\d{1,12}$/.test(candidateId)) continue;
           try {
             const verified = await fetchGDBrowserLevel(candidateId);
             if (verified && verified.name.trim().toLowerCase() === String(candidate?.name || "").trim().toLowerCase()) {
