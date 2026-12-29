@@ -14,6 +14,7 @@ on:
       - "model/**"
       - "training/**"
       - "tests/**"
+      - "hosted-model.js"
       - ".github/workflows/codemind-train.yml"
   schedule:
     - cron: "0 2 * * 1"
@@ -32,76 +33,57 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install training dependency
+      - name: Install training dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install nltk
-
-      - name: Build WordNet word dictionary
-        run: python training/import_wordnet.py --output training/data/wordnet.jsonl --max-words 50000
-
-      - name: Assemble scorer-guided learning dataset
+          python -m pip install nltk wordfreq
+      - name: Build multilingual vocabulary and English lexical relations
+        run: python training/import_wordnet.py --output training/data/multilingual-lexicon.jsonl --max-words-per-language 50000
+      - name: Assemble training curriculum
         run: |
           cp training/data/starter.jsonl training-data.jsonl
           python - <<'PY'
           import json
           from pathlib import Path
           with Path('training-data.jsonl').open('a', encoding='utf-8') as out:
-              for line in Path('training/data/wordnet.jsonl').open(encoding='utf-8'):
+              for line in Path('training/data/multilingual-lexicon.jsonl').open(encoding='utf-8'):
                   row = json.loads(line)
-                  rels = ', '.join("{} ({}; {:.2f})".format(r['word'], r['type'], r['strength']) for r in row['relations'][:8])
-                  text = "{}: {} Related words: {}".format(row['word'], row['definition'], rels)
-                  out.write(json.dumps({'text': text, 'category': 'natural_language', 'source': 'Princeton WordNet 3.0', 'license': 'WordNet 3.0 License'}) + '\n')
-          print('Added WordNet definitions and weighted relations.')
+                  if row['language'] != 'en' and not row['definition']:
+                      continue
+                  rels = ', '.join("{} ({})".format(r['word'], r['type']) for r in row['relations'][:8])
+                  text = "[language={}] {}: {} Related words: {}".format(row['language'], row['word'], row['definition'], rels)
+                  out.write(json.dumps({'text': text, 'category': 'natural_language', 'source': row['source'], 'license': row['license']}, ensure_ascii=False) + '\n')
+          print('Added multilingual vocabulary entries and available English definitions/relations.')
           PY
-
           if [ -f training/data/scorer-learning.jsonl ]; then
             cat training/data/scorer-learning.jsonl >> training-data.jsonl
             echo "Included user-approved scorer examples."
           else
             echo "No scorer-learning.jsonl found; using starter curriculum only."
           fi
-
       - name: Validate training curriculum
         run: python training/prepare_data.py training-data.jsonl
-
       - name: Run model and tokenizer tests
         run: python -m unittest discover -s tests -v
-
       - name: Train original CodeMind model
         env:
           TRAIN_STEPS: ${{ inputs.steps || '200' }}
         run: |
-          python training/train.py \
-            --data training-data.jsonl \
-            --output checkpoints/codemind-starter \
-            --steps "$TRAIN_STEPS" \
-            --batch-size 2 \
-            --seq-len 128 \
-            --hidden-size 128 \
-            --layers 2 \
-            --experts 4 \
-            --top-k 2 \
-            --expert-width 256 \
-            --save-every "$TRAIN_STEPS"
-
-      - name: Upload trained checkpoint
+          python training/train.py --data training-data.jsonl --output checkpoints/codemind-starter --steps "$TRAIN_STEPS" --batch-size 2 --seq-len 128 --hidden-size 128 --layers 2 --experts 4 --top-k 2 --expert-width 256 --save-every "$TRAIN_STEPS"
+      - name: Upload trained checkpoint and lexicon
         uses: actions/upload-artifact@v4
         with:
           name: codemind-original-prototype-${{ github.run_number }}
           path: |
             checkpoints/codemind-starter/
-            training/data/wordnet.jsonl
+            training/data/multilingual-lexicon.jsonl
           if-no-files-found: error
           retention-days: 30
-
       - name: Write training summary
         if: always()
         env:
@@ -111,6 +93,6 @@ jobs:
             echo "## CodeMind training"
             echo "- Run: #${{ github.run_number }}"
             echo "- Steps: $TRAIN_STEPS"
-            echo "- Data: reviewed starter curriculum"
-            echo "- Output: checkpoint artifact (not automatically deployed to Workers AI)"
+            echo "- Lexicon: multilingual wordfreq vocabulary; WordNet English meanings and relations"
+            echo "- Output: checkpoint and lexicon artifact (not automatically deployed to Workers AI)"
           } >> "$GITHUB_STEP_SUMMARY"
