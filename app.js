@@ -12,6 +12,7 @@ const REPO_STORAGE_KEY = "codemind-selected-repo-v1";
 let activeGithubRepo = ""; localStorage.removeItem(REPO_STORAGE_KEY);
 const sendButton = document.querySelector("#sendButton");
 const imageButton = document.querySelector("#imageButton");
+if (imageButton) { imageButton.disabled = true; imageButton.title = "Image generation was retired with the legacy server."; }
 const toast = document.querySelector("#toast");
 const STORAGE_KEY = "codemind-chat-v1";
 const CHATS_KEY = "codemind-chats-v1";
