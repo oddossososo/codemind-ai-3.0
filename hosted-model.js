@@ -84,6 +84,6 @@
 
   window.CodeMindHostedModel = Object.freeze({
     generate,
-    getActiveModel: () => "Cloudflare API · free-provider failover"
+    getActiveModel: () => "Cloudflare Workers AI · GLM-5.2"
   });
 })();
