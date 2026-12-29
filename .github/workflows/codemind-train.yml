@@ -41,11 +41,26 @@ jobs:
       - name: Install training dependency
         run: |
           python -m pip install --upgrade pip
-          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install torch nltk --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Build WordNet word dictionary
+        run: python training/import_wordnet.py --output training/data/wordnet.jsonl --max-words 50000
 
       - name: Assemble scorer-guided learning dataset
         run: |
           cp training/data/starter.jsonl training-data.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          with Path('training-data.jsonl').open('a', encoding='utf-8') as out:
+              for line in Path('training/data/wordnet.jsonl').open(encoding='utf-8'):
+                  row = json.loads(line)
+                  rels = ', '.join("{} ({}; {:.2f})".format(r['word'], r['type'], r['strength']) for r in row['relations'][:8])
+                  text = "{}: {} Related words: {}".format(row['word'], row['definition'], rels)
+                  out.write(json.dumps({'text': text, 'category': 'natural_language', 'source': 'Princeton WordNet 3.0', 'license': 'WordNet 3.0 License'}) + '\n')
+          print('Added WordNet definitions and weighted relations.')
+          PY
+
           if [ -f training/data/scorer-learning.jsonl ]; then
             cat training/data/scorer-learning.jsonl >> training-data.jsonl
             echo "Included user-approved scorer examples."
@@ -80,7 +95,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: codemind-original-prototype-${{ github.run_number }}
-          path: checkpoints/codemind-starter/
+          path: |
+            checkpoints/codemind-starter/
+            training/data/wordnet.jsonl
           if-no-files-found: error
           retention-days: 30
 
