@@ -18,14 +18,32 @@
     if (!history.some(item => item.role === "user")) return "What would you like to work on?";
     if (activeRequests) throw new Error("A reply is already being generated. Please wait for it to finish.");
 
-    const research = Array.isArray(webResults) && webResults.length
+    const research = combinedResults.length
       ? "Research results (use only when relevant and cite their URLs):\n" +
-        webResults.slice(0, 6).map(item =>
+        combinedResults.slice(0, 8).map(item =>
           "- " + String(item.title || "Source").slice(0, 180) +
           " — " + String(item.url || "").slice(0, 500) +
           "\n" + String(item.snippet || "").slice(0, 900)
         ).join("\n")
       : "";
+
+    let searchResults = [];
+    try {
+      onProgress("Searching Google…");
+      const searchResponse = await fetch(API_URL, {
+        method: "POST", mode: "cors", credentials: "omit",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ action: "search", query: history[history.length - 1].content.slice(0, 240) }),
+        signal: AbortSignal.timeout(12000)
+      });
+      if (searchResponse.ok) {
+        const searchData = await searchResponse.json();
+        if (Array.isArray(searchData.results)) searchResults = searchData.results.slice(0, 8);
+      }
+    } catch (error) {
+      onProgress("Google search unavailable; answering without live search.");
+    }
+    const combinedResults = [...(Array.isArray(webResults) ? webResults : []), ...searchResults];
 
     const system = [
       "You are CodeMind AI, a helpful coding-focused assistant.",
