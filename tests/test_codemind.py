@@ -34,6 +34,16 @@ class CodeMindModelTests(unittest.TestCase):
         self.assertIsNotNone(model.embedding.weight.grad)
         self.assertGreater(estimate_parameters(config), 0)
 
+    def test_sparse_connections_learn_only_masked_links(self):
+        from architecture import SparseConnections
+        layer = SparseConnections(width=16, fan_in=3)
+        self.assertEqual(int(layer.connection_mask.sum().item()), 48)
+        self.assertTrue(torch.all(layer.connection_mask.sum(dim=1) == 3).item())
+        x = torch.randn(2, 4, 16, requires_grad=True)
+        layer(x).sum().backward()
+        self.assertIsNotNone(layer.weight.grad)
+        self.assertGreater(layer.weight.grad.abs().sum().item(), 0)
+
     def test_config_rejects_invalid_expert_count(self):
         config = ModelConfig(vocab_size=VOCAB_SIZE, hidden_size=128, num_layers=1,
                              num_experts=2, experts_per_token=3,
