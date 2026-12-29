@@ -1129,7 +1129,7 @@ async function searchWithDashTools(query) {
     (async () => {
       try {
         const gd = await import("dashtools");
-        const client = new gd.GDClient(new gd.GDAccount());
+        const client = new gd.GDClient(new gd.GDAccount("0", "0", "", "CodeMind", "CodeMindNoAuth"));
         client.searchLevels(workerData.query, {}, (data) => {
           parentPort.postMessage({ ok: true, data });
         }, {}, { timeout: 12000 });
