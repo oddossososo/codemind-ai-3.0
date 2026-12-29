@@ -526,90 +526,23 @@ async function sendMessage(text) {
       "\nURL: " + String(source.url || "").slice(0, 500) +
       "\nSnippet: " + String(source.snippet || "").slice(0, 1400)
     ).join("\n\n");
-    // Normal chat runs on the free hosted endpoint. Remote workspace routes are reserved for explicit Agent Mode and reviewed GitHub edits.
-    const endpoint = useAgentMode ? "/api/agent/run" :
-      (useEditWorkflow ? "/api/github/chat-edit" : "/api/ai");
-    const preferenceMessages = messages.slice(useEditWorkflow ? -12 : -10).map(item => ({ ...item }));
-    const payload = endpoint === "/api/ai"
-      ? {
-          messages: preferenceMessages.filter(item => item.role === "user" || item.role === "assistant"),
-          context: [preferenceContext, projectMemoryContext ? "Relevant project memory:\n" + projectMemoryContext : "", searchContext ? "Web research results (use as evidence and cite the supplied URLs):\n" + searchContext : ""].filter(Boolean).join("\n\n").slice(0, 12000)
-        }
-      : (useAgentMode
-        ? { messages: preferenceMessages, preferences: preferenceContext, projectMemory: projectMemoryContext, ...(activeGithubRepo ? { githubRepo: activeGithubRepo } : {}), ...(webResults.length ? { webResults } : {}) }
-        : { repo: activeGithubRepo, messages: preferenceMessages, editInstruction, preferences: preferenceContext, projectMemory: projectMemoryContext });
-    const requestOptions = {
-      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(payload)
-    };
-    let response = null;
-    let data = {};
-    let editRouteFallback = false;
-    if (endpoint === "/api/ai") {
-      data.reply = await generateHostedAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
-        message => { pending.querySelector(".typing").textContent = message || "Thinking…"; });
-      data.provider = "Cloudflare Workers AI";
-    } else {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          response = await Promise.reject(new Error("Agent Mode is retired; use normal Cloudflare chat."));
-          break;
-        } catch (networkError) {
-          if (attempt === 2) throw networkError;
-          pending.querySelector(".typing").textContent = "Reconnecting to workspace services…";
-          await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
-        }
-      }
-      data = await response.json().catch(() => ({}));
-    }
-    if (useEditWorkflow && response.status === 404) {
-      response = await Promise.reject(new Error("The legacy GitHub chat endpoint is retired."))
-        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ messages: messages.slice(-20), preferences: preferenceContext, projectMemory: projectMemoryContext, ...(useRepositoryContext ? { githubRepo: activeGithubRepo } : {}), ...(webResults.length ? { webResults } : {}) })
-      });
-      data = await response.json().catch(() => ({}));
-      editRouteFallback = response.ok;
-    }
-    if (response && !response.ok) {
-      const requestError = new Error(data.error || "Workspace request failed (HTTP " + response.status + ").");
-      requestError.code = data.code || "";
-      throw requestError;
-    }
-    if (editRouteFallback) data.reply = "The structured GitHub edit service is not deployed yet, so I used repository-aware chat as a fallback. I can still inspect the repository and draft the changes, but the approve-and-commit panel is unavailable until the backend is redeployed.\n\n" + data.reply;
-    if (useAgentMode && activeGithubRepo && asksForEdit) {
-      pending.querySelector(".typing").textContent = "Preparing reviewable GitHub changes···";
-      try {
-        const editResponse = await Promise.reject(new Error("The legacy GitHub edit endpoint is retired."))
-          method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-          body: JSON.stringify({ repo: activeGithubRepo, messages: preferenceMessages, editInstruction, preferences: preferenceContext, projectMemory: projectMemoryContext, agentFollowup: true })
-        });
-        const editData = await editResponse.json().catch(() => ({}));
-        if (editResponse.ok && Array.isArray(editData.edits)) {
-          chatEditResult = editData.edits.length ? editData.edits : null;
-          if (!editData.edits.length) data.reply += "\n\nThe coding agent did not produce a reviewable file change for this request.";
-        } else {
-          data.reply += "\n\nI couldn't prepare the GitHub change proposal: " + (editData.error || "The edit service is unavailable.") + ". The analysis above is still available.";
-        }
-      } catch (editError) {
-        data.reply += "\n\nI couldn't prepare the GitHub change proposal: " + editError.message + ". The analysis above is still available.";
-      }
-    }
-    // AI self-evaluation runs automatically in the backend; keep its score internal.
+    // All chat requests now use the Cloudflare Workers AI client.
+    const preferenceMessages = messages.slice(-10).map(item => ({ ...item }));
+    const data = {};
+    data.reply = await generateHostedAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
+      message => { pending.querySelector(".typing").textContent = message || "Thinking…"; });
+    data.provider = "Cloudflare Workers AI";
     if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("The model returned an empty response.");
     const attachedSources = (Array.isArray(data.sources) ? data.sources : webResults).slice(0, 8).map(source => ({ title: String(source.title || source.url || "Source").slice(0, 180), url: String(source.url || "") })).filter(source => { try { const url = new URL(source.url); return url.protocol === "https:" || url.protocol === "http:"; } catch { return false; } });
     messages.push({ role: "assistant", content: data.reply.trim(), ...(attachedSources.length ? { sources: attachedSources } : {}) }); saveMessages();
-    if (useEditWorkflow && data.edits?.length) chatEditResult = data.edits;
-    if (useAgentMode) window.lastAgentRun = data;
+
   } catch (error) {
-    {
-      const connectionMessage = error instanceof TypeError || /failed to fetch|networkerror/i.test(error.message)
-        ? "Cloudflare Workers AI could not be reached. Check the Worker deployment and try again."
-        : "AI request failed: " + error.message;
-messages.push({ role: "assistant", content: connectionMessage + "\n\nGitHub connection is not required for normal chat." }); saveMessages();
-    }
+    const connectionMessage = error instanceof TypeError || /failed to fetch|networkerror/i.test(error.message)
+      ? "Cloudflare Workers AI could not be reached. Check the Worker deployment and try again."
+      : "AI request failed: " + error.message;
+    messages.push({ role: "assistant", content: connectionMessage }); saveMessages();
   } finally {
     setBusy(false); render();
-    if (window.lastAgentRun) { renderAgentRunDetails(window.lastAgentRun); window.lastAgentRun = null; }
-    if (chatEditResult) renderChatEditProposals(chatEditResult, activeGithubRepo);
     input.focus();
   }
 }
