@@ -107,6 +107,6 @@
 
   window.CodeMindHostedModel = Object.freeze({
     generate,
-    getActiveModel: () => "Cloudflare Workers AI · GLM-4.7 Flash"
+    getActiveModel: () => "Cloudflare Workers AI · Llama 3.1 8B FP8"
   });
 })();
