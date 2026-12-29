@@ -31,6 +31,8 @@ Use reviewed, licensed datasets with source and license metadata. Keep held-out 
 The server's `/api/gd` level-search action uses GDBrowser as its primary source and also queries `dashtools@1.0.8` as a secondary source. DashTools candidates are individually checked against GDBrowser before being returned, so an unverified candidate is never presented as a confirmed level. DashTools is an experimental community library; its server requests run in an isolated worker with a timeout so a failed request cannot take down the main API process.
 
 
-## Local-first chat
+## Hosted chat (no model download)
 
-Normal chat runs in the browser with WebGPU through WebLLM and Qwen3 quantized models. Model files are downloaded by the browser on first use and inference runs on the user's device; normal chat does not call the Groq chat endpoint. A compatible browser/device with WebGPU and enough memory is required. Agent Mode and reviewed GitHub edit operations still use backend services. Web search also uses the backend search endpoint, but the resulting answer is generated locally.
+Normal chat uses the public Pollinations Classic text endpoint directly from the browser. The model runs remotely, so visitors do not download model files and do not need WebGPU, an API key, or a Pollinations account. GitHub Pages continues to host the frontend; normal chat does not need a separate server deployment.
+
+The endpoint is a shared free service, not a guaranteed SLA: it can enforce per-IP rate limits, become temporarily unavailable, or change. Do not send passwords, private keys, or sensitive information. Agent Mode, reviewed GitHub edit operations, search, and other server-backed tools still use the existing backend services.
