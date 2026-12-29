@@ -56,3 +56,19 @@ also added to the language training curriculum.
 The dictionary is separate from the byte tokenizer and does not itself provide
 pretrained understanding. WordNet licensing and attribution:
 https://wordnet.princeton.edu/license-and-commercial-use
+
+
+## Multilingual vocabulary and automatic language tuning
+
+The training workflow builds a vocabulary from all languages exposed by the
+installed wordfreq wordlists (up to 50,000 ranked entries per language). These
+are broad vocabulary lists, not literally every word ever used and not full
+dictionaries with definitions. English entries are enriched with Princeton
+WordNet definitions and semantic relations where available. Source and license
+metadata are stored per entry; review upstream licenses before redistribution.
+
+The hosted chat detects the language of each latest user message (including
+common non-Latin scripts and several Latin-script languages) and instructs the
+model to answer in that language. Detection is heuristic, so ambiguous short
+messages fall back to the browser language. This changes response-language
+behavior; it does not fine-tune model weights or guarantee perfect translation.
