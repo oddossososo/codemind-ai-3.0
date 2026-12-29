@@ -53,8 +53,6 @@ jobs:
           with Path('training-data.jsonl').open('a', encoding='utf-8') as out:
               for line in Path('training/data/multilingual-lexicon.jsonl').open(encoding='utf-8'):
                   row = json.loads(line)
-                  if row['language'] != 'en' and not row['definition']:
-                      continue
                   rels = ', '.join("{} ({})".format(r['word'], r['type']) for r in row['relations'][:8])
                   text = "[language={}] {}: {} Related words: {}".format(row['language'], row['word'], row['definition'], rels)
                   out.write(json.dumps({'text': text, 'category': 'natural_language', 'source': row['source'], 'license': row['license']}, ensure_ascii=False) + '\n')
