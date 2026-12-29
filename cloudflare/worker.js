@@ -2,7 +2,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://codemind-ai-5vw.pages.dev",
   "https://oddossososo.github.io"
 ]);
-const MODEL = "@cf/zai-org/glm-4.7-flash";
+const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8";
 
 
 function decodeHtml(value) {
