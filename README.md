@@ -6,7 +6,7 @@ A coding-focused AI workspace with a Cloudflare-hosted website and chat inferenc
 
 - **Website:** Cloudflare Pages project `codemind-ai`.
 - **Chat API:** Cloudflare Worker `codemind-ai-api`.
-- **Inference:** Cloudflare Workers AI using `@cf/zai-org/glm-4.7-flash` through the Worker `AI` binding.
+- **Inference:** Cloudflare Workers AI using Meta Llama 3.1 8B Instruct FP8 (`@cf/meta/llama-3.1-8b-instruct-fp8`) through the Worker `AI` binding.
 - **Frontend client:** `hosted-model.js`.
 - **Worker source/config:** `cloudflare/worker.js` and `wrangler.toml`.
 
@@ -23,7 +23,7 @@ The **Train original CodeMind model** workflow runs:
 
 It validates the reviewed starter curriculum, runs the model/tokenizer tests, trains CodeMind's small original sparse-MoE prototype, and uploads a checkpoint artifact for 30 days.
 
-The current starter experiment uses a small CPU configuration (128 hidden size, 2 layers, 4 experts, 200 steps). It is a training-pipeline proof, not a production-scale model. The checkpoint is **not** automatically loaded into Workers AI: live chat currently uses Cloudflare's hosted GLM-4.7-Flash model.
+The current starter experiment uses a small CPU configuration (128 hidden size, 2 layers, 4 experts, 200 steps). It is a training-pipeline proof, not a production-scale model. The checkpoint is **not** automatically loaded into Workers AI: live chat uses Cloudflare-hosted Llama 3.1 8B FP8. Scorer-approved examples can be exported from the browser and included in the next original-model training run.
 
 See [the original training guide](training/ORIGINAL_TRAINING.md).
 
