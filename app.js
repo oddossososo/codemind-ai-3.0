@@ -1630,7 +1630,7 @@ renderProjectMemory();
         status.textContent = "No saved scorer examples yet.";
         return;
       }
-      const jsonl = records.map(record => JSON.stringify(record)).join("\\n") + "\\n";
+      const jsonl = records.map(record => JSON.stringify(record)).join("\n") + "\n";
       const blob = new Blob([jsonl], { type: "application/x-ndjson" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -1672,8 +1672,8 @@ renderProjectMemory();
       const trainingCategory = rawCategory === "geometry_dash" ? "geometry_dash" :
         rawCategory === "coding" ? "general_intelligence" : "natural_language";
       latestLearningRecord = {
-        text: "SUBMISSION:\\n" + submission.slice(0, 24000) +
-          "\\n\\nSCORER EVALUATION:\\n" + JSON.stringify(evaluation),
+        text: "SUBMISSION:\n" + submission.slice(0, 24000) +
+          "\n\nSCORER EVALUATION:\n" + JSON.stringify(evaluation),
         category: trainingCategory,
         source: "CodeMind Scorer; user-approved example",
         license: "User confirmed ownership or permission for training use"
