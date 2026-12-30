@@ -52,6 +52,63 @@ def load_records(path: Path):
     return pools
 
 
+def build_token_streams(pools, tokenizer, seq_len, seed):
+    """Create deterministic per-category streams with a held-out validation tail."""
+    rng = random.Random(seed)
+    train_streams, val_streams = {}, {}
+    for category, records in pools.items():
+        shuffled = list(records)
+        rng.shuffle(shuffled)
+        split = max(1, int(len(shuffled) * 0.9))
+        if len(shuffled) > 1:
+            split = min(split, len(shuffled) - 1)
+        train_records, val_records = shuffled[:split], shuffled[split:]
+        if not val_records:
+            val_records = train_records[-1:]
+        def encode_rows(rows):
+            stream = []
+            for text in rows:
+                stream.extend(tokenizer.encode(text))
+            return stream
+        train_streams[category] = encode_rows(train_records)
+        val_streams[category] = encode_rows(val_records)
+        if len(train_streams[category]) < 2 or len(val_streams[category]) < 2:
+            raise ValueError(f"Not enough tokens for {category} train/validation split")
+    return train_streams, val_streams
+
+
+def sample_batch(streams, categories, probabilities, batch_size, seq_len, device):
+    rows = []
+    for _ in range(batch_size):
+        category = random.choices(categories, weights=probabilities, k=1)[0]
+        stream = streams[category]
+        if len(stream) <= seq_len:
+            chunk = list(stream)
+        else:
+            start = random.randrange(0, len(stream) - seq_len)
+            chunk = stream[start:start + seq_len]
+        chunk = chunk[:seq_len]
+        chunk += [CodeMindTokenizer.pad_token_id] * (seq_len - len(chunk))
+        rows.append(chunk)
+    return torch.tensor(rows, dtype=torch.long, device=device)
+
+
+@torch.no_grad()
+def evaluate(model, streams, categories, probabilities, batch_size, seq_len, device, batches=8):
+    was_training = model.training
+    model.eval()
+    losses = []
+    try:
+        for _ in range(batches):
+            tokens = sample_batch(streams, categories, probabilities, batch_size, seq_len, device)
+            labels = tokens.clone()
+            labels[labels == CodeMindTokenizer.pad_token_id] = -100
+            losses.append(float(model(tokens, labels=labels)["loss"].item()))
+    finally:
+        model.train(was_training)
+    return sum(losses) / max(1, len(losses))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, type=Path)
@@ -66,6 +123,8 @@ def main():
     parser.add_argument("--expert-width", type=int, default=512)
     parser.add_argument("--learning-rate", type=float, default=2e-4)
     parser.add_argument("--save-every", type=int, default=100)
+    parser.add_argument("--eval-every", type=int, default=100)
+    parser.add_argument("--eval-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=1234)
     args = parser.parse_args()
     if args.steps < 1 or args.batch_size < 1 or args.seq_len < 4:
@@ -90,6 +149,7 @@ def main():
     torch.manual_seed(args.seed + rank)
     tokenizer = CodeMindTokenizer()
     pools = load_records(args.data)
+    train_streams, val_streams = build_token_streams(pools, tokenizer, args.seq_len, args.seed)
     config = ModelConfig(
         vocab_size=VOCAB_SIZE,
         hidden_size=args.hidden_size,
@@ -113,19 +173,14 @@ def main():
         actual_parameters = sum(parameter.numel() for parameter in model.parameters())
         print(f"CodeMind trainable parameters: {actual_parameters:,}")
         print(f"Architecture estimate: {estimate_parameters(config):,}")
+        print("Objective: causal next-token prediction over packed UTF-8 token streams")
         print("Tokenizer: CodeMind UTF-8 byte tokenizer (259 tokens)")
         print("Normalized sampling:", json.dumps({k: v / sum(WEIGHTS.values()) for k, v in WEIGHTS.items()}))
 
     model.train()
     for step in range(1, args.steps + 1):
-        batch_ids = []
-        for _ in range(args.batch_size):
-            category = random.choices(categories, weights=probabilities, k=1)[0]
-            ids = tokenizer.encode(random.choice(pools[category]))
-            ids = ids[:args.seq_len]
-            ids += [tokenizer.pad_token_id] * (args.seq_len - len(ids))
-            batch_ids.append(ids)
-        input_ids = torch.tensor(batch_ids, dtype=torch.long, device=device)
+        input_ids = sample_batch(train_streams, categories, probabilities,
+                                 args.batch_size, args.seq_len, device)
         labels = input_ids.clone()
         labels[labels == tokenizer.pad_token_id] = -100
 
@@ -136,8 +191,13 @@ def main():
         optimizer.step()
 
         if rank == 0 and (step == 1 or step % 10 == 0):
-            print(f"step={step}/{args.steps} loss={result['loss'].item():.4f} router={result['router_balance_loss'].item():.4f}")
-        if rank == 0 and step % args.save_every == 0:
+            print(f"step={step}/{args.steps} train_loss={result['loss'].item():.4f} router={result['router_balance_loss'].item():.4f}")
+        if rank == 0 and args.eval_every > 0 and (step % args.eval_every == 0 or step == args.steps):
+            core = model.module if isinstance(model, DDP) else model
+            val_loss = evaluate(core, val_streams, categories, probabilities,
+                                args.batch_size, args.seq_len, device, args.eval_batches)
+            print(f"step={step} validation_loss={val_loss:.4f} perplexity={torch.exp(torch.tensor(val_loss)).item():.2f}")
+        if rank == 0 and args.save_every > 0 and step % args.save_every == 0:
             core = model.module if isinstance(model, DDP) else model
             torch.save({
                 "step": step, "model": core.state_dict(),
