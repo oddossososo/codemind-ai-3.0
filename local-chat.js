@@ -12,7 +12,8 @@
     teh:"the", becuase:"because", recieve:"receive", definately:"definitely",
     jsvascript:"javascript", javascrip:"javascript", pyhton:"python",
     htlm:"html", langauge:"language", knowlege:"knowledge", seperate:"separate",
-    enviroment:"environment", responsve:"responsive", functon:"function"
+    enviroment:"environment", responsve:"responsive", functon:"function",
+    mitrochrondira:"mitochondria", mitrochondria:"mitochondria", mitochondriaa:"mitochondria"
   });
   const correctText = value => {
     const raw = String(value || "").toLowerCase();
@@ -61,7 +62,7 @@
 
   const greetings = /^(hi|hey|hello|yo|hiya|sup|good morning|good afternoon|good evening)[!. ]*$/i;
   const thanks = /^(thanks|thank you|ty|cheers)[!. ]*$/i;
-  const identity = /\b(who are you|what are you|are you an ai|what model are you)\b/i;
+  const identity = /\b(who are you|what are you|are you an ai|what model(?: are you| is this| do you use| powers you)?)\b/i;
   const capability = /\b(what can you do|your features|help me use you)\b/i;
 
   function reply(options = {}) {
@@ -79,6 +80,10 @@
     }
 
 
+    // Handle common biology questions before retrieval.
+    if (/\bwhat (?:is|are) (?:the )?mitochondria\b|\bwhat does (?:a )?mitochondri(?:on|a) do\b/.test(message)) {
+      return "Mitochondria are structures inside most of your cells. They release usable energy from food through cellular respiration, so they are often called the cell's powerhouses.";
+    }
     // Quick local knowledge and arithmetic.
     const mathText = message.replace(/,/g, "").replace(/\b(times|multiplied by)\b/g, "*").replace(/[×x]/g, "*").replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\bdivided by\b/g, "/");
     const mathMatch = mathText.match(/(?:what is |calculate |solve )?(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)(?:\s*[?!.])?$/);
@@ -113,7 +118,7 @@
     // Retrieve the closest matching entry from the bundled offline Q&A pool.
     const pool = Array.isArray(window.CodeMindKnowledgeBase) ? window.CodeMindKnowledgeBase : [];
     const poolMatches = pool.map(item => ({ item, score: overlap(message, item.question) })).sort((a, b) => b.score - a.score);
-    if (poolMatches[0]?.score >= 0.30) return poolMatches[0].item.answer;
+    if (poolMatches[0]?.score >= 0.48) return poolMatches[0].item.answer;
     if (!latest) return "I'm here. What would you like to work on?";
     if (greetings.test(message)) return "Hey! What is up? 😊 We can chat, explore an idea, or work through some code.";
     if (thanks.test(latest)) return "You're welcome! What would you like to tackle next?";
