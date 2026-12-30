@@ -21,7 +21,7 @@ The **Train original CodeMind model** workflow runs:
 - Weekly on Monday.
 - Manually through GitHub Actions.
 
-It validates the reviewed starter curriculum, runs the model/tokenizer tests, trains CodeMind's small original sparse-MoE prototype, and uploads a checkpoint artifact for 30 days.
+It validates the reviewed starter and coding curricula, runs the model/tokenizer tests, and trains CodeMind's original approximately 985,088-parameter sparse-MoE prototype (128 hidden size, 2 layers, 4 experts, 200 steps by default). The sampling mix is 30% conversation, 25% general reasoning, 25% coding, 10% Geometry Dash, and 10% safety. It uploads a checkpoint artifact for 30 days.
 
 The current starter experiment uses a small CPU configuration (128 hidden size, 2 layers, 4 experts, 200 steps). It is a training-pipeline proof, not a production-scale model. The checkpoint is **not** automatically loaded into Workers AI: live chat uses Cloudflare-hosted Llama 3.1 8B FP8. Scorer-approved examples can be exported from the browser and included in the next original-model training run.
 
