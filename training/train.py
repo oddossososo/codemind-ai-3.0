@@ -22,11 +22,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "model"))
 from architecture import CodeMindMoE, ModelConfig, estimate_parameters
 from tokenizer import CodeMindTokenizer, VOCAB_SIZE
 
+# Target sampling mix: conversation 30%, reasoning 25%, coding 25%,
+# Geometry Dash 10%, safety 10%.
 WEIGHTS = {
-    "natural_language": 50,
-    "general_intelligence": 30,
+    "natural_language": 30,
+    "general_intelligence": 25,
+    "coding": 25,
+    "geometry_dash": 10,
     "safety_refusal": 10,
-    "geometry_dash": 20,
 }
 
 
@@ -107,7 +110,9 @@ def main():
     tokenizer.save_pretrained(args.output / "tokenizer")
 
     if rank == 0:
-        print(f"CodeMind prototype parameters: {estimate_parameters(config):,}")
+        actual_parameters = sum(parameter.numel() for parameter in model.parameters())
+        print(f"CodeMind trainable parameters: {actual_parameters:,}")
+        print(f"Architecture estimate: {estimate_parameters(config):,}")
         print("Tokenizer: CodeMind UTF-8 byte tokenizer (259 tokens)")
         print("Normalized sampling:", json.dumps({k: v / sum(WEIGHTS.values()) for k, v in WEIGHTS.items()}))
 
