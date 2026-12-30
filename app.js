@@ -18,6 +18,24 @@ const STORAGE_KEY = "codemind-chat-v1";
 const CHATS_KEY = "codemind-chats-v1";
 const CURRENT_CHAT_KEY = "codemind-current-chat-v1";
 const WORKER_API_URL = "https://codemind-ai-api.codemind-ai.workers.dev/";
+const MODEL_PROFILE_KEY = "codemind-selected-model-v1";
+const MODEL_PROFILES = {
+  "codemind-spark": { name: "Spark", description: "Smallest profile" },
+  "codemind-core": { name: "Core", description: "Balanced profile" },
+  "codemind-forge": { name: "Forge", description: "Largest profile" }
+};
+const modelPicker = document.querySelector("#modelPicker");
+let selectedModel = localStorage.getItem(MODEL_PROFILE_KEY) || "codemind-spark";
+if (!MODEL_PROFILES[selectedModel]) selectedModel = "codemind-spark";
+if (modelPicker) {
+  modelPicker.value = selectedModel;
+  modelPicker.addEventListener("change", () => {
+    selectedModel = MODEL_PROFILES[modelPicker.value] ? modelPicker.value : "codemind-spark";
+    localStorage.setItem(MODEL_PROFILE_KEY, selectedModel);
+    refreshModelStatus();
+    showToast("Preferred profile set to " + MODEL_PROFILES[selectedModel].name + ".");
+  });
+}
 const modelStatusLine = document.querySelector("#modelStatusLine");
 const modelStatusName = document.querySelector("#modelStatusName");
 const modelStatusDetail = document.querySelector("#modelStatusDetail");
@@ -452,7 +470,7 @@ async function generateHostedAIReply(conversation, preferences, projectMemory, w
     throw new Error("The hosted AI client did not load. Refresh the page and try again.");
   }
   const context = [preferences, projectMemory].filter(Boolean).join("\n\n");
-  return hostedModel.generate({conversation, context, webResults, onProgress});
+  return hostedModel.generate({conversation, context, webResults, onProgress, model: selectedModel});
 }
 
 
@@ -615,7 +633,7 @@ async function sendMessage(text) {
     const data = {};
     data.reply = await generateHostedAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
       message => { pending.querySelector(".typing").textContent = message || "Thinking…"; });
-    data.provider = "CodeMind Original Local Engine";
+    data.provider = "CodeMind Original Local Engine";\n    data.model = selectedModel;
     if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("The model returned an empty response.");
     const attachedSources = (Array.isArray(data.sources) ? data.sources : webResults).slice(0, 8).map(source => ({ title: String(source.title || source.url || "Source").slice(0, 180), url: String(source.url || "") })).filter(source => { try { const url = new URL(source.url); return url.protocol === "https:" || url.protocol === "http:"; } catch { return false; } });
     messages.push({ role: "assistant", content: data.reply.trim(), ...(attachedSources.length ? { sources: attachedSources } : {}) }); saveMessages();
