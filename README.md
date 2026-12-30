@@ -6,13 +6,15 @@ A coding-focused AI workspace with a Cloudflare-hosted website and chat inferenc
 
 - **Website:** Cloudflare Pages project `codemind-ai`.
 - **Chat API:** Cloudflare Worker `codemind-ai-api`.
-- **Inference:** Cloudflare Workers AI using Meta Llama 3.1 8B Instruct FP8 (`@cf/meta/llama-3.1-8b-instruct-fp8`) through the Worker `AI` binding.
-- **Frontend client:** `hosted-model.js`.
-- **Worker source/config:** `cloudflare/worker.js` and `wrangler.toml`.
+- **Inference runtime:** Original CodeMind PyTorch inference server in a Cloudflare Container.
+- **Model storage:** Server-side files under `/models/<profile>/final.pt`; they are never sent to the browser.
+- **Frontend client:** `hosted-model.js`, which sends the selected profile and prompt to the Cloudflare Worker. If the inference service or checkpoint is unavailable, it falls back to the lightweight browser prototype.
 
-The live chat does not download a model to the visitor's device. Workers AI runs inference on Cloudflare infrastructure. Usage is subject to Cloudflare's plan limits and model availability.
+The website model picker offers Spark, Core, and Forge. These are architecture/training profiles, not pretrained models. Real profile switching becomes active only when matching checkpoints are available to the container.
 
-Cloudflare Pages is currently deployed by Direct Upload. GitHub remains the source repository. The Cloudflare Git integration returned an internal installation error during setup, so new commits do not automatically update the Pages site yet. GitHub Pages remains enabled as a backup.
+Cloudflare Containers require the Workers Paid plan and have usage-based compute, memory, disk, and network charges. The Container and Worker configuration is prepared in `wrangler.toml`; a Wrangler deployment and trained checkpoint placement are still required before server-side generation is live.
+
+Cloudflare Pages is currently deployed by Direct Upload. GitHub remains the source repository. New commits do not automatically update the Pages site until the Pages deployment is run.
 
 ## GitHub Actions training
 
