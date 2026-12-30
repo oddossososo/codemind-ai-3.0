@@ -6,7 +6,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-CATEGORIES = {"natural_language", "general_intelligence", "safety_refusal", "geometry_dash"}
+CATEGORIES = {"natural_language", "general_intelligence", "coding", "geometry_dash", "safety_refusal"}
 REQUIRED = {"text", "category", "source", "license"}
 
 def validate(path: Path) -> tuple[int, Counter, list[str]]:
