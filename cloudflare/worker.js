@@ -69,12 +69,12 @@ function secureEqual(a, b) {
 }
 function createApiKey() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   return "cm_live_" + token;
 }
 async function authenticateApiKey(request, env) {
   if (!env.API_KEYS_DB) return { error: "API key storage is not configured.", status: 503 };
-  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+(cm_live_[A-Za-z0-9_-]{30,})$/);
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\s+(cm_live_[A-Za-z0-9_-]{30,})$/);
   if (!match) return { error: "A valid CodeMind API key is required in the Authorization: Bearer header.", status: 401 };
   const hash = await sha256Hex(match[1]);
   const row = await env.API_KEYS_DB.prepare(
@@ -88,7 +88,7 @@ async function authenticateApiKey(request, env) {
 }
 const OWNER_ADMIN_KEY_HASH = "85dc5e3e05a873284a5b6740fc1037ea416eb81ad5c1ab7b2caf486ec981eab3";
 async function handleAdminKeys(request, env, url) {
-  const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/, "");
+  const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/, "");
   if (!secureEqual(await sha256Hex(supplied), OWNER_ADMIN_KEY_HASH)) {
     return json({ error: "Unauthorized." }, 401, "*");
   }
