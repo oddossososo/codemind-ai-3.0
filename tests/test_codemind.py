@@ -13,6 +13,7 @@ from tokenizer import CodeMindTokenizer, VOCAB_SIZE
 from word_lexicon import WordLexicon
 from prepare_data import validate
 from train import build_token_streams, sample_batch
+from profiles import PROFILES
 
 
 class CodeMindModelTests(unittest.TestCase):
@@ -35,6 +36,12 @@ class CodeMindModelTests(unittest.TestCase):
         output["loss"].backward()
         self.assertIsNotNone(model.embedding.weight.grad)
         self.assertGreater(estimate_parameters(config), 0)
+
+    def test_three_original_model_profiles_are_distinct(self):
+        self.assertEqual(set(PROFILES), {"spark", "core", "forge"})
+        sizes = [p.hidden_size * p.layers * p.expert_width for p in PROFILES.values()]
+        self.assertEqual(sizes, sorted(sizes))
+        self.assertEqual(len({p.id for p in PROFILES.values()}), 3)
 
     def test_packed_streams_have_train_and_validation_data(self):
         tokenizer = CodeMindTokenizer()
