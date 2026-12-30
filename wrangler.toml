@@ -21,4 +21,4 @@ class_name = "CodeMindInferenceContainer"
 
 [[migrations]]
 tag = "v1-codemind-inference"
-new_sqlite_classes = [ "CodeMindInferenceContainer" ]
+new_sqlite_classes = [ "CodeMindInferenceContainer", "CodeMindWebRateLimiter" ]
