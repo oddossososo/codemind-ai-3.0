@@ -139,7 +139,8 @@ def main():
     args.top_k = args.top_k or profile.top_k
     args.expert_width = args.expert_width or profile.expert_width
     if args.seq_len < 4:
-        parser.error("seq-len must be >= 4")\n    if args.hidden_size > 1024 or args.layers > 8 or args.experts > 8:
+        parser.error("seq-len must be >= 4")
+    if args.hidden_size > 1024 or args.layers > 8 or args.experts > 8:
         parser.error("Prototype safety limit exceeded; use a separately engineered distributed implementation for larger runs.")
     if args.hidden_size % 2:
         parser.error("hidden-size must be even")
@@ -181,7 +182,8 @@ def main():
 
     if rank == 0:
         actual_parameters = sum(parameter.numel() for parameter in model.parameters())
-        print(f"Model profile: {profile.name} ({profile.id})")\n        print(f"CodeMind trainable parameters: {actual_parameters:,}")
+        print(f"Model profile: {profile.name} ({profile.id})")
+        print(f"CodeMind trainable parameters: {actual_parameters:,}")
         print(f"Architecture estimate: {estimate_parameters(config):,}")
         print("Objective: causal next-token prediction over packed UTF-8 token streams")
         print("Tokenizer: CodeMind UTF-8 byte tokenizer (259 tokens)")
