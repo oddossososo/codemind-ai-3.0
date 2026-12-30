@@ -35,6 +35,16 @@ class CodeMindModelTests(unittest.TestCase):
         self.assertIsNotNone(model.embedding.weight.grad)
         self.assertGreater(estimate_parameters(config), 0)
 
+    def test_autoregressive_generation_appends_tokens(self):
+        config = ModelConfig(vocab_size=VOCAB_SIZE, hidden_size=128, num_layers=1,
+                             num_experts=2, experts_per_token=2,
+                             expert_intermediate_size=128, max_seq_len=16)
+        model = CodeMindMoE(config)
+        prompt = torch.tensor([[257, 72, 105]], dtype=torch.long)
+        generated = model.generate(prompt, max_new_tokens=3, temperature=0, eos_token_id=None)
+        self.assertEqual(generated.shape, (1, 6))
+        self.assertTrue(torch.equal(generated[:, :3], prompt))
+
     def test_sparse_connections_learn_only_masked_links(self):
         from architecture import SparseConnections
         layer = SparseConnections(width=16, fan_in=3)
