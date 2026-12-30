@@ -23,9 +23,9 @@ const modelStatusName = document.querySelector("#modelStatusName");
 const modelStatusDetail = document.querySelector("#modelStatusDetail");
 function refreshModelStatus() {
   if (!modelStatusLine) return;
-  modelStatusLine.classList.add("is-online");
-  modelStatusName.textContent = "CodeMind Original Local Engine";
-  modelStatusDetail.textContent = "Browser-based prototype";
+  modelStatusLine.classList.remove("is-online");
+  modelStatusName.textContent = "CodeMind Original Models";
+  modelStatusDetail.textContent = "Spark · Core · Forge · trained weights pending";
 }
 refreshModelStatus();
 let currentChatId = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-" + Date.now().toString(36);
