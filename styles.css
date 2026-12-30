@@ -204,3 +204,9 @@ button:hover{filter:brightness(1.08)}
 }
 @media(max-width:420px){.suggestions{grid-template-columns:1fr}.welcome h1{font-size:46px}.composer-tools .agent-mode-button{display:none}.top-actions{gap:4px}.active-repo-select{max-width:112px!important}.message{gap:9px}.message-avatar{width:27px;height:27px;flex-basis:27px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* CodeMind model profile selector */
+.model-picker-label{font:9px var(--mono);letter-spacing:.12em;color:var(--muted)}
+.model-picker{max-width:150px;padding:7px 26px 7px 9px;border:1px solid var(--line);border-radius:8px;background:#101827;color:var(--text);font:10px var(--mono);outline:none}
+.model-picker:focus{border-color:var(--teal)}
+@media(max-width:700px){.model-picker-label{display:none}.model-picker{max-width:116px!important}}
