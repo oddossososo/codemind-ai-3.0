@@ -20,6 +20,7 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "model"))
 from architecture import CodeMindMoE, ModelConfig, estimate_parameters
+from profiles import PROFILES
 from tokenizer import CodeMindTokenizer, VOCAB_SIZE
 
 # Target sampling mix: conversation 30%, reasoning 25%, coding 25%,
@@ -113,14 +114,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, type=Path)
     parser.add_argument("--output", type=Path, default=Path("checkpoints/codemind-small"))
+    parser.add_argument("--profile", choices=tuple(PROFILES), default="spark")
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=1)
-    parser.add_argument("--seq-len", type=int, default=256)
-    parser.add_argument("--hidden-size", type=int, default=256)
-    parser.add_argument("--layers", type=int, default=2)
-    parser.add_argument("--experts", type=int, default=4)
-    parser.add_argument("--top-k", type=int, default=2)
-    parser.add_argument("--expert-width", type=int, default=512)
+    parser.add_argument("--seq-len", type=int, default=None)
+    parser.add_argument("--hidden-size", type=int, default=None)
+    parser.add_argument("--layers", type=int, default=None)
+    parser.add_argument("--experts", type=int, default=None)
+    parser.add_argument("--top-k", type=int, default=None)
+    parser.add_argument("--expert-width", type=int, default=None)
     parser.add_argument("--learning-rate", type=float, default=2e-4)
     parser.add_argument("--save-every", type=int, default=100)
     parser.add_argument("--eval-every", type=int, default=100)
@@ -129,7 +131,7 @@ def main():
     args = parser.parse_args()
     if args.steps < 1 or args.batch_size < 1 or args.seq_len < 4:
         parser.error("steps/batch-size must be positive and seq-len >= 4")
-    if args.hidden_size > 1024 or args.layers > 8 or args.experts > 8:
+    profile = PROFILES[args.profile]\n    args.seq_len = args.seq_len or profile.max_seq_len\n    args.hidden_size = args.hidden_size or profile.hidden_size\n    args.layers = args.layers or profile.layers\n    args.experts = args.experts or profile.experts\n    args.top_k = args.top_k or profile.top_k\n    args.expert_width = args.expert_width or profile.expert_width\n    if args.hidden_size > 1024 or args.layers > 8 or args.experts > 8:
         parser.error("Prototype safety limit exceeded; use a separately engineered distributed implementation for larger runs.")
     if args.hidden_size % 2:
         parser.error("hidden-size must be even")
@@ -171,7 +173,7 @@ def main():
 
     if rank == 0:
         actual_parameters = sum(parameter.numel() for parameter in model.parameters())
-        print(f"CodeMind trainable parameters: {actual_parameters:,}")
+        print(f"Model profile: {profile.name} ({profile.id})")\n        print(f"CodeMind trainable parameters: {actual_parameters:,}")
         print(f"Architecture estimate: {estimate_parameters(config):,}")
         print("Objective: causal next-token prediction over packed UTF-8 token streams")
         print("Tokenizer: CodeMind UTF-8 byte tokenizer (259 tokens)")
@@ -208,14 +210,14 @@ def main():
             torch.save({
                 "step": step, "model": core.state_dict(),
                 "optimizer": optimizer.state_dict(), "config": config.__dict__,
-                "sampling_weights": WEIGHTS, "tokenizer": "CodeMindByteTokenizer-v1",
+                "sampling_weights": WEIGHTS, "profile": args.profile, "tokenizer": "CodeMindByteTokenizer-v1",
             }, args.output / f"checkpoint-{step:08d}.pt")
 
     if rank == 0:
         core = model.module if isinstance(model, DDP) else model
         torch.save({
             "step": args.steps, "model": core.state_dict(),
-            "config": config.__dict__, "tokenizer": "CodeMindByteTokenizer-v1",
+            "config": config.__dict__, "profile": args.profile, "tokenizer": "CodeMindByteTokenizer-v1",
         }, args.output / "final.pt")
         print(f"Saved final checkpoint to {args.output / 'final.pt'}")
     if distributed:
