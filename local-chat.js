@@ -161,58 +161,17 @@
     return "Got you. Tell me a little more about what you mean, and I'll do my best to help.";
   }
 
-  let enginePromise = null;
-  let engine = null;
-  let activeModel = "";
-  const modelChoices = ["Qwen3-1.7B-q4f16_1-MLC", "Qwen3-0.6B-q4f16_1-MLC"];
-
-  async function loadEngine(onProgress) {
-    if (engine) return engine;
-    if (!navigator.gpu) throw new Error("WebGPU is unavailable. Use a recent Chrome or Edge browser with WebGPU enabled.");
-    if (!enginePromise) {
-      enginePromise = (async () => {
-        const webllm = await import("https://esm.run/@mlc-ai/web-llm");
-        let lastError;
-        for (const modelId of modelChoices) {
-          try {
-            const instance = await webllm.CreateMLCEngine(modelId, {
-              initProgressCallback: info => onProgress?.("Loading local model: " + String(info?.text || info?.progress || "downloading weights…"))
-            });
-            engine = instance;
-            activeModel = modelId;
-            return instance;
-          } catch (error) { lastError = error; }
-        }
-        throw lastError || new Error("No local model could be loaded.");
-      })().catch(error => { enginePromise = null; throw error; });
-    }
-    return enginePromise;
-  }
-
+  // CodeMind's independent browser engine. No hosted LLM or third-party weights.
   async function generate(options = {}) {
-    const history = Array.isArray(options.conversation) ? options.conversation : [];
     const onProgress = typeof options.onProgress === "function" ? options.onProgress : () => {};
-    const context = String(options.context || "");
-    const research = Array.isArray(options.webResults) ? options.webResults : [];
-    const latest = String(history.filter(item => item?.role === "user").at(-1)?.content || "");
-    if (!latest.trim()) return "I'm here. What would you like to work on?";
-    onProgress("Starting local model…");
-    const model = await loadEngine(onProgress);
-    const system = [
-      "You are CodeMind AI, an accurate, helpful assistant running locally on the user's device. Think carefully, never invent facts, and state uncertainty. Give direct answers and practical, secure code. Use Markdown.",
-      context ? "User preferences and project notes:\n" + context.slice(0, 8000) : "",
-      research.length ? "Use these web results as evidence and cite their URLs when relevant:\n" + research.slice(0, 6).map(item => "- " + String(item.title || "Source") + ": " + String(item.url || "") + "\n" + String(item.snippet || "").slice(0, 900)).join("\n") : ""
-    ].filter(Boolean).join("\n\n");
-    const messages = [{role:"system",content:system}];
-    for (const item of history.slice(-12)) {
-      if (item && ["user","assistant"].includes(item.role) && typeof item.content === "string") messages.push({role:item.role,content:item.content.slice(0,5000)});
-    }
-    onProgress("Thinking locally with " + activeModel + "…");
-    const result = await model.chat.completions.create({messages,temperature:0.65,top_p:0.9,max_tokens:1400});
-    const answer = result?.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) throw new Error("The local model returned an empty response.");
-    return answer.trim();
+    onProgress("Running CodeMind's original local reasoning and retrieval engine…");
+    await Promise.resolve();
+    return reply(options);
   }
 
-  window.CodeMindLocalAI = Object.freeze({reply,generate,getActiveModel:()=>activeModel});
+  window.CodeMindLocalAI = Object.freeze({
+    reply,
+    generate,
+    getActiveModel: () => "CodeMind Original Local Engine · prototype"
+  });
 })();
