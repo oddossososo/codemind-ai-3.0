@@ -100,3 +100,22 @@ engine. It does not load the PyTorch checkpoint. The checkpoint is not a browser
 model format, and the site cannot execute it directly. A separate inference
 runtime and a tested export/serving path are required before the trained model
 can answer website messages. This is deliberately not represented as complete.
+
+## Three original model profiles
+
+The training workflow now builds three separate CodeMind configurations:
+
+| Profile | Width | Layers | Experts | Expert width |
+|---|---:|---:|---:|---:|
+| Spark | 128 | 2 | 4 | 256 |
+| Core | 192 | 4 | 4 | 384 |
+| Forge | 256 | 6 | 8 | 512 |
+
+They share CodeMind's tokenizer, causal attention, rotary positions, and sparse
+expert design, but have independently trained checkpoints. These are modest
+experimental sizes, not billion-parameter models.
+
+The Cloudflare Worker exposes `GET /models` as a model registry. It deliberately
+does not call a third-party foundation model. Checkpoint files are not yet
+published to Cloudflare, and the Worker reports inference as unavailable until
+a compatible runtime and model artifacts are deployed.
