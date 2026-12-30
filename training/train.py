@@ -129,9 +129,17 @@ def main():
     parser.add_argument("--eval-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=1234)
     args = parser.parse_args()
-    if args.steps < 1 or args.batch_size < 1 or args.seq_len < 4:
-        parser.error("steps/batch-size must be positive and seq-len >= 4")
-    profile = PROFILES[args.profile]\n    args.seq_len = args.seq_len or profile.max_seq_len\n    args.hidden_size = args.hidden_size or profile.hidden_size\n    args.layers = args.layers or profile.layers\n    args.experts = args.experts or profile.experts\n    args.top_k = args.top_k or profile.top_k\n    args.expert_width = args.expert_width or profile.expert_width\n    if args.hidden_size > 1024 or args.layers > 8 or args.experts > 8:
+    if args.steps < 1 or args.batch_size < 1:
+        parser.error("steps and batch-size must be positive")
+    profile = PROFILES[args.profile]
+    args.seq_len = args.seq_len or profile.max_seq_len
+    args.hidden_size = args.hidden_size or profile.hidden_size
+    args.layers = args.layers or profile.layers
+    args.experts = args.experts or profile.experts
+    args.top_k = args.top_k or profile.top_k
+    args.expert_width = args.expert_width or profile.expert_width
+    if args.seq_len < 4:
+        parser.error("seq-len must be >= 4")\n    if args.hidden_size > 1024 or args.layers > 8 or args.experts > 8:
         parser.error("Prototype safety limit exceeded; use a separately engineered distributed implementation for larger runs.")
     if args.hidden_size % 2:
         parser.error("hidden-size must be even")
