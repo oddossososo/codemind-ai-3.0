@@ -2,7 +2,26 @@ const ALLOWED_ORIGINS = new Set([
   "https://codemind-ai-5vw.pages.dev",
   "https://oddossososo.github.io"
 ]);
-const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8";
+const MODELS = [
+  {
+    id: "codemind-spark", name: "CodeMind Spark",
+    description: "Small and fast starter model.",
+    profile: { hiddenSize: 128, layers: 2, experts: 4, expertsPerToken: 2, expertWidth: 256 },
+    checkpoint: "checkpoints/spark/final.pt"
+  },
+  {
+    id: "codemind-core", name: "CodeMind Core",
+    description: "Balanced general-purpose prototype.",
+    profile: { hiddenSize: 192, layers: 4, experts: 4, expertsPerToken: 2, expertWidth: 384 },
+    checkpoint: "checkpoints/core/final.pt"
+  },
+  {
+    id: "codemind-forge", name: "CodeMind Forge",
+    description: "Largest experimental coding and reasoning prototype.",
+    profile: { hiddenSize: 256, layers: 6, experts: 8, expertsPerToken: 2, expertWidth: 512 },
+    checkpoint: "checkpoints/forge/final.pt"
+  }
+];
 
 
 function decodeHtml(value) {
@@ -69,7 +88,22 @@ export default {
       }
     });
     if (request.method === "GET") {
-      return json({ service: "CodeMind AI", status: "online", provider: "Cloudflare Workers AI", model: MODEL }, 200, allowedOrigin);
+      const url = new URL(request.url);
+      if (url.pathname === "/models") {
+        return json({
+          service: "CodeMind AI",
+          provider: "CodeMind original architecture",
+          inferenceReady: false,
+          models: MODELS.map(({ checkpoint, ...model }) => ({ ...model, checkpointAvailable: false }))
+        }, 200, allowedOrigin);
+      }
+      return json({
+        service: "CodeMind AI",
+        status: "online",
+        provider: "CodeMind original architecture",
+        modelCount: MODELS.length,
+        inferenceReady: false
+      }, 200, allowedOrigin);
     }
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, allowedOrigin);
 
@@ -101,29 +135,16 @@ export default {
       return json({ error: "Invalid chat messages." }, 400, allowedOrigin);
     }
 
-    try {
-      const result = await env.AI.run(MODEL, {
-        messages,
-        max_tokens: Math.min(Math.max(Number(body.max_tokens) || 1200, 1), 1800),
-        temperature: 0.55,
-        chat_template_kwargs: { enable_thinking: false }
-      });
-      const answer = typeof result?.response === "string" ? result.response :
-        result?.choices?.[0]?.message?.content;
-      if (typeof answer !== "string" || !answer.trim()) {
-        return json({ error: "Workers AI returned an empty response." }, 502, allowedOrigin);
-      }
-      return json({
-        choices: [{ message: { role: "assistant", content: answer.trim() } }],
-        provider: "Cloudflare Workers AI",
-        model: MODEL
-      }, 200, allowedOrigin);
-    } catch (error) {
-      return json({
-        error: "Cloudflare Workers AI request failed.",
-        detail: String(error?.message || error).slice(0, 300),
-        model: MODEL
-      }, 502, allowedOrigin);
+    const selectedId = String(body.model || "codemind-spark");
+    const selected = MODELS.find(model => model.id === selectedId);
+    if (!selected) {
+      return json({ error: "Unknown CodeMind model.", availableModels: MODELS.map(model => model.id) }, 400, allowedOrigin);
     }
+    return json({
+      error: "CodeMind model weights are not deployed to an inference runtime yet.",
+      code: "MODEL_WEIGHTS_NOT_DEPLOYED",
+      selectedModel: selected.id,
+      inferenceReady: false
+    }, 503, allowedOrigin);
   }
 };
