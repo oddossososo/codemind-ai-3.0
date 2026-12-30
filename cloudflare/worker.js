@@ -1,4 +1,4 @@
-const ALLOWED_ORIGINS = new Set([
+import { DurableObject } from "cloudflare:workers";\n\nconst ALLOWED_ORIGINS = new Set([
   "https://codemind-ai-5vw.pages.dev",
   "https://oddossososo.github.io"
 ]);
@@ -23,6 +23,48 @@ const MODELS = [
   }
 ];
 
+
+
+export class CodeMindInferenceContainer extends DurableObject {
+  starting;
+
+  async fetch(request) {
+    this.starting ??= this.startAndWaitForHealth().finally(() => {
+      this.starting = undefined;
+    });
+    await this.starting;
+    const url = new URL(request.url);
+    url.protocol = "http:";
+    url.host = "container";
+    const forwarded = new Request(url, request);
+    forwarded.headers.delete("host");
+    return this.ctx.container.getTcpPort(8080).fetch(forwarded);
+  }
+
+  async startAndWaitForHealth() {
+    const container = this.ctx.container;
+    if (!container.running) {
+      container.start({
+        image: container.images.base,
+        enableInternet: false
+      });
+    }
+    await container.setInactivityTimeout(15 * 60 * 1000);
+    const port = container.getTcpPort(8080);
+    let lastError;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try {
+        const response = await port.fetch("http://container/health");
+        if (response.ok) return;
+        lastError = new Error("Inference container health returned HTTP " + response.status);
+      } catch (error) {
+        lastError = error;
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    throw new Error("CodeMind inference container did not become ready: " + String(lastError || "timeout"));
+  }
+}
 
 function decodeHtml(value) {
   return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
@@ -210,20 +252,33 @@ export default {
       return json({ error: "Unknown CodeMind model.", availableModels: MODELS.map(model => model.id) }, 400, allowedOrigin);
     }
     if (isPublicApi) {
-      return json({
-        error: {
-          message: "The CodeMind API is online, but this model's trained weights are not deployed to an inference runtime yet.",
-          type: "model_unavailable",
-          code: "MODEL_WEIGHTS_NOT_DEPLOYED"
-        },
-        model: selected.id
-      }, 503, allowedOrigin);
+      try {
+        const id = env.CODEMIND_INFERENCE.idFromName("codemind-inference");
+        const inference = env.CODEMIND_INFERENCE.get(id);
+        const upstream = await inference.fetch(new Request("https://container/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...body, model: selected.id })
+        }));
+        const payload = await upstream.json();
+        return json(payload, upstream.status, allowedOrigin);
+      } catch (error) {
+        return json({
+          error: {
+            message: "CodeMind's Cloudflare inference container is unavailable.",
+            type: "server_error",
+            code: "INFERENCE_CONTAINER_UNAVAILABLE",
+            detail: String(error?.message || error).slice(0, 240)
+          },
+          model: selected.id
+        }, 503, allowedOrigin);
+      }
     }
     return json({
-      error: "CodeMind model weights are not deployed to an inference runtime yet.",
-      code: "MODEL_WEIGHTS_NOT_DEPLOYED",
+      error: "Use an authenticated POST to /v1/chat/completions to run a selected CodeMind model.",
+      code: "API_KEY_REQUIRED",
       selectedModel: selected.id,
-      inferenceReady: false
-    }, 503, allowedOrigin);
+      inferenceReady: true
+    }, 401, allowedOrigin);
   }
 };
