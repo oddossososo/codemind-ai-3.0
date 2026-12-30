@@ -66,7 +66,21 @@ export class CodeMindInferenceContainer extends DurableObject {
   }
 }
 
-function decodeHtml(value) {
+
+export class CodeMindWebRateLimiter extends DurableObject {
+  async fetch() {
+    const now = Date.now();
+    const windowMs = 60000;
+    const limit = 8;
+    let bucket = await this.ctx.storage.get("bucket");
+    if (!bucket || now - bucket.startedAt >= windowMs) bucket = { startedAt: now, count: 0 };
+    if (bucket.count >= limit) return new Response(JSON.stringify({ error: "Rate limit reached." }), { status: 429 });
+    bucket.count += 1;
+    await this.ctx.storage.put("bucket", bucket);
+    return new Response(JSON.stringify({ allowed: true, remaining: limit - bucket.count }), { headers: { "Content-Type": "application/json" } });
+  }
+}
+\nfunction decodeHtml(value) {
   return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -178,7 +192,7 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const url = new URL(request.url);
-    const isPublicApiRoute = url.pathname.startsWith("/v1/");
+    const isPublicApiRoute = url.pathname.startsWith("/v1/");\n    const isWebChat = url.pathname === "/web/chat/completions";
     if (origin && !ALLOWED_ORIGINS.has(origin) && !isPublicApiRoute) {
       return new Response("Origin not allowed", { status: 403 });
     }
@@ -196,12 +210,29 @@ export default {
     if (url.pathname.startsWith("/admin/keys")) return handleAdminKeys(request, env, url);
     if (request.method === "GET") {
       if (url.pathname === "/models" || url.pathname === "/v1/models") {
-        return json({
-          service: "CodeMind AI",
-          provider: "CodeMind original architecture",
-          inferenceReady: false,
-          models: MODELS.map(({ checkpoint, ...model }) => ({ ...model, checkpointAvailable: false }))
-        }, 200, allowedOrigin);
+        try {
+          const id = env.CODEMIND_INFERENCE.idFromName("codemind-inference");
+          const inference = env.CODEMIND_INFERENCE.get(id);
+          const upstream = await inference.fetch("http://container/v1/models");
+          const payload = await upstream.json();
+          const available = Array.isArray(payload.data) ? payload.data : [];
+          return json({
+            service: "CodeMind AI",
+            provider: "CodeMind original architecture",
+            inferenceReady: available.some(model => model.checkpointAvailable),
+            models: MODELS.map(model => ({
+              id: model.id, name: model.name, description: model.description,
+              checkpointAvailable: Boolean(available.find(item => item.id === model.id)?.checkpointAvailable)
+            }))
+          }, 200, allowedOrigin);
+        } catch {
+          return json({
+            service: "CodeMind AI",
+            provider: "CodeMind original architecture",
+            inferenceReady: false,
+            models: MODELS.map(({ checkpoint, ...model }) => ({ ...model, checkpointAvailable: false }))
+          }, 200, allowedOrigin);
+        }
       }
       return json({
         service: "CodeMind AI",
@@ -251,7 +282,16 @@ export default {
     if (!selected) {
       return json({ error: "Unknown CodeMind model.", availableModels: MODELS.map(model => model.id) }, 400, allowedOrigin);
     }
-    if (isPublicApi) {
+    if (isPublicApi || isWebChat) {
+      if (isWebChat) {
+        const origin = request.headers.get("Origin") || "";
+        if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Website origin is not allowed." }, 403, allowedOrigin);
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const limiterId = env.WEB_RATE_LIMITER.idFromName(ip);
+        const limiter = env.WEB_RATE_LIMITER.get(limiterId);
+        const rate = await limiter.fetch("https://limiter/check", { method: "POST" });
+        if (!rate.ok) return json({ error: { message: "Rate limit reached. Try again in a minute.", type: "rate_limit_error" } }, 429, allowedOrigin);
+      }
       try {
         const id = env.CODEMIND_INFERENCE.idFromName("codemind-inference");
         const inference = env.CODEMIND_INFERENCE.get(id);
@@ -274,11 +314,6 @@ export default {
         }, 503, allowedOrigin);
       }
     }
-    return json({
-      error: "Use an authenticated POST to /v1/chat/completions to run a selected CodeMind model.",
-      code: "API_KEY_REQUIRED",
-      selectedModel: selected.id,
-      inferenceReady: true
-    }, 401, allowedOrigin);
+    return json({ error: "Unsupported API route.", code: "NOT_FOUND", selectedModel: selected.id }, 404, allowedOrigin);
   }
 };
