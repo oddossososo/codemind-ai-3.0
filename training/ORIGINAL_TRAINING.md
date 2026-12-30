@@ -9,22 +9,38 @@ model weights.
 - Push changes to `model/`, `training/`, or `tests/` on `main`, or
 - Open GitHub Actions → **Train original CodeMind prototype** → **Run workflow**.
 
-The first run validates the dataset and model, runs unit tests, then trains a
-small 128-wide, 2-layer prototype for 30 steps on GitHub's CPU runner. The
-checkpoint and tokenizer are uploaded as a workflow artifact.
+The workflow validates the dataset and model, runs unit tests, then trains a
+small approximately one-million-parameter, 128-wide, 2-layer prototype on
+GitHub's CPU runner. Its trainable parameter count is printed from the actual
+PyTorch model before training. The checkpoint and tokenizer are uploaded as a
+workflow artifact.
 
 ## What the first run means
 
-The starter set is a small, original, CC0-1.0 seed dataset written for pipeline
-validation. It is not a broad knowledge corpus. Thirty steps prove that the
-model can train and save weights; they do not make it a capable general-purpose
-assistant. Expect weak, repetitive output until the dataset, tokenizer,
+The starter set and coding curriculum are small, original, CC0-1.0 seed
+examples written for pipeline validation. They are not a broad knowledge
+corpus. A successful training run proves that the model can learn and save
+weights; it does not make it a capable general-purpose assistant. Expect weak, repetitive output until the dataset, tokenizer,
 architecture, training duration, and evaluation suite are substantially
 improved.
 
 The artifact is an original CodeMind checkpoint, not a Qwen adapter. It is not
 automatically connected to the website chat. A separate inference service and
 generation/evaluation path are still required.
+
+## Curriculum mix
+
+Training samples are drawn using this target distribution:
+
+- 30% natural language and conversation
+- 25% general knowledge, maths, and reasoning
+- 25% programming and debugging
+- 10% Geometry Dash
+- 10% safety and instruction following
+
+These are sampling weights, not claims about dataset coverage. Add more reviewed,
+licensed examples to `training/data/starter.jsonl` and `training/data/coding.jsonl`
+as the curriculum grows.
 
 ## Markdown
 
