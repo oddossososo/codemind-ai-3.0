@@ -53,3 +53,12 @@ configurations, not pretrained foundation models. The Cloudflare Worker exposes
 their registry at `/models`; model checkpoints and live neural inference are
 not yet deployed. The website's current chat remains a separate local
 rules-and-retrieval prototype.
+
+
+## Developer API
+
+See [API.md](API.md) for the CodeMind REST API, bearer-key authentication,
+project-key creation and revocation, and request examples. API key storage uses
+Cloudflare D1. The API currently authenticates and records key usage, but chat
+generation remains unavailable until original model checkpoints are deployed
+to an inference runtime.
