@@ -47,6 +47,7 @@ jobs:
       - name: Assemble training curriculum
         run: |
           cp training/data/starter.jsonl training-data.jsonl
+          cat training/data/coding.jsonl >> training-data.jsonl
           python - <<'PY'
           import json
           from pathlib import Path
