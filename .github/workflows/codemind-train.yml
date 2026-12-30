@@ -97,5 +97,6 @@ jobs:
             echo "- Run: #${{ github.run_number }}"
             echo "- Steps: $TRAIN_STEPS"
             echo "- Lexicon: multilingual wordfreq vocabulary; WordNet English meanings and relations"
-            echo "- Profile: ${{ matrix.profile }}"\n            echo "- Output: original CodeMind checkpoint artifact; inference deployment is a separate step"
+            echo "- Profile: ${{ matrix.profile }}"
+            echo "- Output: original CodeMind checkpoint artifact; inference deployment is a separate step"
           } >> "$GITHUB_STEP_SUMMARY"
