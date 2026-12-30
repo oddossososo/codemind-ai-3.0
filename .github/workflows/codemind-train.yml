@@ -28,8 +28,12 @@ concurrency:
 
 jobs:
   train:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [spark, core, forge]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -73,13 +77,13 @@ jobs:
         env:
           TRAIN_STEPS: ${{ inputs.steps || '200' }}
         run: |
-          python training/train.py --data training-data.jsonl --output checkpoints/codemind-starter --steps "$TRAIN_STEPS" --batch-size 2 --seq-len 128 --hidden-size 128 --layers 2 --experts 4 --top-k 2 --expert-width 256 --save-every "$TRAIN_STEPS"
+          python training/train.py --data training-data.jsonl --profile "${{ matrix.profile }}" --output "checkpoints/${{ matrix.profile }}" --steps "$TRAIN_STEPS" --batch-size 2 --save-every "$TRAIN_STEPS" --eval-every "$TRAIN_STEPS"
       - name: Upload trained checkpoint and lexicon
         uses: actions/upload-artifact@v4
         with:
-          name: codemind-original-prototype-${{ github.run_number }}
+          name: codemind-${{ matrix.profile }}-${{ github.run_number }}
           path: |
-            checkpoints/codemind-starter/
+            checkpoints/${{ matrix.profile }}/
             training/data/multilingual-lexicon.jsonl
           if-no-files-found: error
           retention-days: 30
@@ -93,5 +97,5 @@ jobs:
             echo "- Run: #${{ github.run_number }}"
             echo "- Steps: $TRAIN_STEPS"
             echo "- Lexicon: multilingual wordfreq vocabulary; WordNet English meanings and relations"
-            echo "- Output: checkpoint and lexicon artifact (not automatically deployed to Workers AI)"
+            echo "- Profile: ${{ matrix.profile }}"\n            echo "- Output: original CodeMind checkpoint artifact; inference deployment is a separate step"
           } >> "$GITHUB_STEP_SUMMARY"
