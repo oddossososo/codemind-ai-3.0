@@ -135,10 +135,12 @@ function json(data, status, origin) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    if (origin && !ALLOWED_ORIGINS.has(origin)) {
+    const url = new URL(request.url);
+    const isPublicApiRoute = url.pathname.startsWith("/v1/");
+    if (origin && !ALLOWED_ORIGINS.has(origin) && !isPublicApiRoute) {
       return new Response("Origin not allowed", { status: 403 });
     }
-    const allowedOrigin = origin || "https://codemind-ai-5vw.pages.dev";
+    const allowedOrigin = isPublicApiRoute ? "*" : (origin || "https://codemind-ai-5vw.pages.dev");
     if (request.method === "OPTIONS") return new Response(null, {
       status: 204,
       headers: {
@@ -149,7 +151,6 @@ export default {
         "Vary": "Origin"
       }
     });
-    const url = new URL(request.url);
     if (url.pathname.startsWith("/admin/keys")) return handleAdminKeys(request, env, url);
     if (request.method === "GET") {
       if (url.pathname === "/models" || url.pathname === "/v1/models") {
