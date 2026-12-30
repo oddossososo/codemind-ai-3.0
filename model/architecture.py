@@ -48,7 +48,9 @@ def estimate_parameters(config: ModelConfig) -> int:
     )
     vocab = config.vocab_size * d
     # Q/K/V/O projections, router, and three bias-free expert projections.
-    per_layer = 4 * d * d + d * e + e * (3 * d * f)
+    # Includes the learnable sparse-connection matrix (masked entries still
+    # occupy trainable parameters in this implementation).
+    per_layer = 5 * d * d + d * e + e * (3 * d * f)
     # One RMSNorm scale per layer plus final RMSNorm.
     norms = (2 * layers + 1) * d
     return vocab + layers * per_layer + norms
