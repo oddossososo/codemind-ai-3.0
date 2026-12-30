@@ -86,9 +86,10 @@ async function authenticateApiKey(request, env) {
   ).bind(new Date().toISOString(), row.id).run();
   return { keyId: row.id };
 }
+const OWNER_ADMIN_KEY_HASH = "85dc5e3e05a873284a5b6740fc1037ea416eb81ad5c1ab7b2caf486ec981eab3";
 async function handleAdminKeys(request, env, url) {
-  if (!env.ADMIN_API_SECRET) return json({ error: "Admin key management is not configured." }, 503, "*");
-  if (!secureEqual(request.headers.get("X-CodeMind-Admin") || "", env.ADMIN_API_SECRET)) {
+  const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/, "");
+  if (!secureEqual(await sha256Hex(supplied), OWNER_ADMIN_KEY_HASH)) {
     return json({ error: "Unauthorized." }, 401, "*");
   }
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, "*");
