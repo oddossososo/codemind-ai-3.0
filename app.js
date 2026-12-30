@@ -75,24 +75,106 @@ if (agentModeButton) {
 function loadChats() {
   try {
     const saved = JSON.parse(localStorage.getItem(CHATS_KEY) || "[]");
-    return Array.isArray(saved) ? saved.filter(chat => chat && typeof chat.id === "string").slice(-50) : [];
-  } catch { return []; }
+    if (Array.isArray(saved) && saved.length) {
+      return saved.filter(chat => chat && typeof chat.id === "string" && Array.isArray(chat.messages))
+        .map(chat => ({ ...chat, messages: chat.messages.slice(-200) }))
+        .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0)).slice(0, 100);
+    }
+  } catch {}
+  // Migrate the previous single-conversation store into the chat library.
+  try {
+    const legacy = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (Array.isArray(legacy) && legacy.length) {
+      const id = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-migrated-" + Date.now().toString(36);
+      const firstUser = legacy.find(item => item && item.role === "user");
+      return [{ id, title: firstUser ? String(firstUser.content).replace(/\\s+/g, " ").slice(0, 48) : "Previous conversation", updatedAt: Date.now(), messages: legacy.slice(-200) }];
+    }
+  } catch {}
+  return [];
 }
 function loadMessages() {
   const active = chats.find(chat => chat.id === currentChatId);
-  if (active && Array.isArray(active.messages)) return active.messages.slice(-100);
+  if (active && Array.isArray(active.messages)) return active.messages.slice(-200);
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved.slice(-100) : [];
+    return Array.isArray(saved) ? saved.slice(-200) : [];
   } catch { return []; }
 }
 function saveChats() {
-  try { localStorage.setItem(CHATS_KEY, JSON.stringify(chats.slice(-50))); }
-  catch { showToast("Couldn't save chat memory in this browser."); }
+  try {
+    chats = chats.slice(0, 100);
+    localStorage.setItem(CHATS_KEY, JSON.stringify(chats));
+    renderChatHistory();
+  } catch {
+    showToast("Chat storage is full. Export or delete older conversations to free space.");
+  }
+}
+function renderChatHistory() {
+  const list = document.querySelector("#chatHistoryList");
+  if (!list) return;
+  list.replaceChildren();
+  const ordered = [...chats].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+  if (!ordered.length) {
+    const empty = document.createElement("p");
+    empty.className = "chat-history-empty";
+    empty.textContent = "Your conversations will appear here.";
+    list.append(empty);
+    return;
+  }
+  ordered.forEach(chat => {
+    const row = document.createElement("div");
+    row.className = "chat-history-row" + (chat.id === currentChatId ? " is-current" : "");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "chat-history-open";
+    open.textContent = chat.title || "New conversation";
+    open.title = chat.title || "New conversation";
+    open.addEventListener("click", () => openSavedChat(chat.id));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "chat-history-delete";
+    remove.textContent = "×";
+    remove.title = "Delete conversation";
+    remove.setAttribute("aria-label", "Delete " + (chat.title || "conversation"));
+    remove.addEventListener("click", event => {
+      event.stopPropagation();
+      deleteSavedChat(chat.id);
+    });
+    row.append(open, remove);
+    list.append(row);
+  });
+}
+function openSavedChat(id) {
+  const selected = chats.find(chat => chat.id === id);
+  if (!selected) return;
+  if (busy) return showToast("Wait for the current reply to finish before switching chats.");
+  currentChatId = selected.id;
+  messages = Array.isArray(selected.messages) ? selected.messages.slice(-200) : [];
+  localStorage.setItem(CURRENT_CHAT_KEY, currentChatId);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+  activeGithubFile = null;
+  render();
+  renderChatHistory();
+  showWorkspaceTab("chat");
+  document.querySelector(".breadcrumb strong").textContent = selected.title || "Conversation";
+}
+function deleteSavedChat(id) {
+  const selected = chats.find(chat => chat.id === id);
+  if (!selected) return;
+  chats = chats.filter(chat => chat.id !== id);
+  if (currentChatId === id) {
+    currentChatId = chats[0]?.id || "chat-" + Date.now().toString(36);
+    messages = chats[0]?.messages ? chats[0].messages.slice(-200) : [];
+    localStorage.setItem(CURRENT_CHAT_KEY, currentChatId);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+    render();
+  }
+  saveChats();
+  showToast("Conversation deleted.");
 }
 function saveMessages() {
   try {
-    messages = messages.slice(-100);
+    messages = messages.slice(-200);
     const active = chats.find(chat => chat.id === currentChatId);
     const firstUser = messages.find(item => item.role === "user");
     const title = active?.title && active.title !== "New conversation"
@@ -586,12 +668,16 @@ document.querySelectorAll(".suggestion").forEach(button => {
   button.addEventListener("click", () => sendMessage(button.dataset.prompt || ""));
 });
 document.querySelector("#newChat").addEventListener("click", () => {
+  if (busy) return showToast("Wait for the current reply to finish before starting another chat.");
   currentChatId = "chat-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
-  localStorage.setItem(CURRENT_CHAT_KEY, currentChatId);
   messages = [];
   activeGithubFile = null;
+  localStorage.setItem(CURRENT_CHAT_KEY, currentChatId);
   saveMessages();
   render();
+  renderChatHistory();
+  showWorkspaceTab("chat");
+  document.querySelector(".breadcrumb strong").textContent = "New conversation";
   input.focus();
 });
 document.querySelector("#clearChat").addEventListener("click", () => {
@@ -600,6 +686,19 @@ document.querySelector("#clearChat").addEventListener("click", () => {
   saveMessages();
   render();
   showToast("Conversation cleared from this browser.");
+});
+document.querySelector("#clearChatHistory")?.addEventListener("click", () => {
+  if (!chats.length) return showToast("There are no saved conversations.");
+  if (!window.confirm("Delete all saved conversations from this browser?")) return;
+  chats = [];
+  messages = [];
+  currentChatId = "chat-" + Date.now().toString(36);
+  localStorage.setItem(CURRENT_CHAT_KEY, currentChatId);
+  localStorage.setItem(STORAGE_KEY, "[]");
+  saveChats();
+  saveMessages();
+  render();
+  showToast("All saved conversations deleted.");
 });
 
 async function githubFetch() { throw new Error("GitHub workspace integration is retired. Normal chat works without it."); }
@@ -950,9 +1049,13 @@ document.querySelector("#mobileMenu").addEventListener("click", () => document.q
 document.addEventListener("keydown", event => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
+    if (busy) return;
+    currentChatId = "chat-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
     messages = [];
     saveMessages();
     render();
+    renderChatHistory();
+    document.querySelector(".breadcrumb strong").textContent = "New conversation";
     input.focus();
   }
 });
