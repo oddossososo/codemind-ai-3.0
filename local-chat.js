@@ -73,6 +73,11 @@
     const correctedLatest = correctText(latest);
     const message = clean(correctedLatest);
 
+    // Handle identity questions before retrieval so unrelated facts cannot win.
+    if (identity.test(correctedLatest)) {
+      return "I'm CodeMind AI. I'm running CodeMind's own browser-based rules-and-retrieval engine. I am not GPT, Claude, or Gemini, and this live chat is not currently powered by the separately trained neural-network checkpoint.";
+    }
+
 
     // Quick local knowledge and arithmetic.
     const mathText = message.replace(/,/g, "").replace(/\b(times|multiplied by)\b/g, "*").replace(/[×x]/g, "*").replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\bdivided by\b/g, "/");
@@ -113,7 +118,6 @@
     if (greetings.test(message)) return "Hey! What is up? 😊 We can chat, explore an idea, or work through some code.";
     if (thanks.test(latest)) return "You're welcome! What would you like to tackle next?";
     if (/^(bye|goodbye|see you|cya)[!. ]*$/i.test(latest)) return "See you! Good luck with what you're building.";
-    if (identity.test(latest)) return "I'm CodeMind AI, a lightweight assistant running locally in your browser. I can chat, explain concepts, and help with common coding questions. I don't have the broad learned knowledge of a pretrained ChatGPT-sized model.";
     if (capability.test(latest)) return "I can have simple conversations, explain programming concepts, suggest code, help reason through common errors, and use the conversation history for follow-ups. This local version doesn't call a cloud AI provider.";
 
     if (/\b(what did i just ask|what was my last question|remember what i said)\b/i.test(latest)) {
