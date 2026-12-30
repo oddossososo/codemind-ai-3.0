@@ -10,10 +10,11 @@ model weights.
 - Open GitHub Actions → **Train original CodeMind prototype** → **Run workflow**.
 
 The workflow validates the dataset and model, runs unit tests, then trains a
-small approximately one-million-parameter, 128-wide, 2-layer prototype on
-GitHub's CPU runner. Its trainable parameter count is printed from the actual
-PyTorch model before training. The checkpoint and tokenizer are uploaded as a
-workflow artifact.
+small 128-wide, 2-layer prototype on GitHub's CPU runner. The trainer packs
+UTF-8 token sequences into per-category streams and learns causal next-token
+prediction over sampled windows. It holds out a validation portion per category
+and reports validation loss and perplexity during training. The checkpoint and
+tokenizer are uploaded as a workflow artifact.
 
 ## What the first run means
 
@@ -76,3 +77,26 @@ connections between learned hidden features, **not a literal word-to-word graph*
 A true word association graph needs a word/subword tokenizer and a separate
 validated lexical-memory design. This addition does not create pretrained
 knowledge or connect the prototype checkpoint to website inference.
+
+
+## Autoregressive training and evaluation
+
+The decoder uses causal self-attention with rotary position embeddings, so a
+position can attend only to earlier tokens. Training shifts the labels by one
+position and minimizes cross-entropy for the next token. Generation repeatedly
+samples a token and appends it to the context. The trainer reports validation
+loss and perplexity; compare those metrics across runs, and also use held-out
+human-reviewed coding, reasoning, factuality, and safety tasks.
+
+The current seed corpus is still far too small to teach broad language ability.
+Do not treat repeated passes over the same small files as equivalent to a large
+pretraining corpus. Add substantial, diverse, permission-cleared data with
+accurate category labels and provenance before expecting useful general chat.
+
+## Live inference status
+
+The website currently uses `local-chat.js`, a hand-written rules and retrieval
+engine. It does not load the PyTorch checkpoint. The checkpoint is not a browser
+model format, and the site cannot execute it directly. A separate inference
+runtime and a tested export/serving path are required before the trained model
+can answer website messages. This is deliberately not represented as complete.
