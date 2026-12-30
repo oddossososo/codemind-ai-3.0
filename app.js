@@ -633,7 +633,8 @@ async function sendMessage(text) {
     const data = {};
     data.reply = await generateHostedAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
       message => { pending.querySelector(".typing").textContent = message || "Thinking…"; });
-    data.provider = "CodeMind Original Local Engine";\n    data.model = selectedModel;
+    data.provider = "CodeMind Original Cloudflare Inference";
+    data.model = selectedModel;
     if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("The model returned an empty response.");
     const attachedSources = (Array.isArray(data.sources) ? data.sources : webResults).slice(0, 8).map(source => ({ title: String(source.title || source.url || "Source").slice(0, 180), url: String(source.url || "") })).filter(source => { try { const url = new URL(source.url); return url.protocol === "https:" || url.protocol === "http:"; } catch { return false; } });
     messages.push({ role: "assistant", content: data.reply.trim(), ...(attachedSources.length ? { sources: attachedSources } : {}) }); saveMessages();
