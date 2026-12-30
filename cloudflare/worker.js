@@ -56,6 +56,67 @@ async function googleSearch(query) {
   return results;
 }
 
+
+async function sha256Hex(value) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+function secureEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function createApiKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return "cm_live_" + token;
+}
+async function authenticateApiKey(request, env) {
+  if (!env.API_KEYS_DB) return { error: "API key storage is not configured.", status: 503 };
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+(cm_live_[A-Za-z0-9_-]{30,})$/);
+  if (!match) return { error: "A valid CodeMind API key is required in the Authorization: Bearer header.", status: 401 };
+  const hash = await sha256Hex(match[1]);
+  const row = await env.API_KEYS_DB.prepare(
+    "SELECT id FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL LIMIT 1"
+  ).bind(hash).first();
+  if (!row) return { error: "Invalid or revoked API key.", status: 401 };
+  await env.API_KEYS_DB.prepare(
+    "UPDATE api_keys SET last_used_at = ?, request_count = request_count + 1 WHERE id = ?"
+  ).bind(new Date().toISOString(), row.id).run();
+  return { keyId: row.id };
+}
+async function handleAdminKeys(request, env, url) {
+  if (!env.ADMIN_API_SECRET) return json({ error: "Admin key management is not configured." }, 503, "*");
+  if (!secureEqual(request.headers.get("X-CodeMind-Admin") || "", env.ADMIN_API_SECRET)) {
+    return json({ error: "Unauthorized." }, 401, "*");
+  }
+  if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, "*");
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400, "*"); }
+  if (url.pathname === "/admin/keys") {
+    const name = String(body.name || "").trim().slice(0, 80);
+    if (!name) return json({ error: "A project or developer name is required." }, 400, "*");
+    const key = createApiKey();
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const prefix = key.slice(0, 16);
+    await env.API_KEYS_DB.prepare(
+      "INSERT INTO api_keys (id, name, prefix, key_hash, created_at) VALUES (?, ?, ?, ?, ?)"
+    ).bind(id, name, prefix, await sha256Hex(key), now).run();
+    return json({ id, name, key, prefix, created_at: now, warning: "Copy this key now. It cannot be retrieved again." }, 201, "*");
+  }
+  if (url.pathname === "/admin/keys/revoke") {
+    const id = String(body.id || "");
+    if (!id) return json({ error: "Key id is required." }, 400, "*");
+    const result = await env.API_KEYS_DB.prepare(
+      "UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL"
+    ).bind(new Date().toISOString(), id).run();
+    return json({ revoked: result.meta?.changes > 0 }, 200, "*");
+  }
+  return json({ error: "Not found." }, 404, "*");
+}
+
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
@@ -64,7 +125,7 @@ function json(data, status, origin) {
       "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-CodeMind-Admin",
       "Vary": "Origin"
     }
   });
@@ -81,15 +142,16 @@ export default {
       status: 204,
       headers: {
         "Access-Control-Allow-Origin": allowedOrigin,
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-CodeMind-Admin",
         "Access-Control-Max-Age": "86400",
         "Vary": "Origin"
       }
     });
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/admin/keys")) return handleAdminKeys(request, env, url);
     if (request.method === "GET") {
-      const url = new URL(request.url);
-      if (url.pathname === "/models") {
+      if (url.pathname === "/models" || url.pathname === "/v1/models") {
         return json({
           service: "CodeMind AI",
           provider: "CodeMind original architecture",
@@ -106,6 +168,11 @@ export default {
       }, 200, allowedOrigin);
     }
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, allowedOrigin);
+    const isPublicApi = url.pathname === "/v1/chat/completions";
+    if (isPublicApi) {
+      const auth = await authenticateApiKey(request, env);
+      if (auth.error) return json({ error: { message: auth.error, type: "authentication_error" } }, auth.status, allowedOrigin);
+    }
 
     const length = Number(request.headers.get("Content-Length") || 0);
     if (length > 32000) return json({ error: "Request is too large." }, 413, allowedOrigin);
@@ -139,6 +206,16 @@ export default {
     const selected = MODELS.find(model => model.id === selectedId);
     if (!selected) {
       return json({ error: "Unknown CodeMind model.", availableModels: MODELS.map(model => model.id) }, 400, allowedOrigin);
+    }
+    if (isPublicApi) {
+      return json({
+        error: {
+          message: "The CodeMind API is online, but this model's trained weights are not deployed to an inference runtime yet.",
+          type: "model_unavailable",
+          code: "MODEL_WEIGHTS_NOT_DEPLOYED"
+        },
+        model: selected.id
+      }, 503, allowedOrigin);
     }
     return json({
       error: "CodeMind model weights are not deployed to an inference runtime yet.",
