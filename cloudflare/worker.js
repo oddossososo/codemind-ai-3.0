@@ -1,4 +1,6 @@
-import { DurableObject } from "cloudflare:workers";\n\nconst ALLOWED_ORIGINS = new Set([
+import { DurableObject } from "cloudflare:workers";
+
+const ALLOWED_ORIGINS = new Set([
   "https://codemind-ai-5vw.pages.dev",
   "https://oddossososo.github.io"
 ]);
@@ -46,6 +48,7 @@ export class CodeMindInferenceContainer extends DurableObject {
     if (!container.running) {
       container.start({
         image: container.images.base,
+        instance: "lite",
         enableInternet: false
       });
     }
@@ -80,7 +83,8 @@ export class CodeMindWebRateLimiter extends DurableObject {
     return new Response(JSON.stringify({ allowed: true, remaining: limit - bucket.count }), { headers: { "Content-Type": "application/json" } });
   }
 }
-\nfunction decodeHtml(value) {
+
+function decodeHtml(value) {
   return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -192,7 +196,8 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const url = new URL(request.url);
-    const isPublicApiRoute = url.pathname.startsWith("/v1/");\n    const isWebChat = url.pathname === "/web/chat/completions";
+    const isPublicApiRoute = url.pathname.startsWith("/v1/");
+    const isWebChat = url.pathname === "/web/chat/completions";
     if (origin && !ALLOWED_ORIGINS.has(origin) && !isPublicApiRoute) {
       return new Response("Origin not allowed", { status: 403 });
     }
