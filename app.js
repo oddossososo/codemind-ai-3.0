@@ -24,8 +24,8 @@ const modelStatusDetail = document.querySelector("#modelStatusDetail");
 function refreshModelStatus() {
   if (!modelStatusLine) return;
   modelStatusLine.classList.add("is-online");
-  modelStatusName.textContent = "Cloudflare Workers AI";
-  modelStatusDetail.textContent = "Hosted model · no download";
+  modelStatusName.textContent = "CodeMind Original Local Engine";
+  modelStatusDetail.textContent = "Browser-based prototype";
 }
 refreshModelStatus();
 let currentChatId = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-" + Date.now().toString(36);
@@ -35,6 +35,7 @@ if (!chats.some(chat => chat.id === currentChatId)) {
   chats.unshift({ id: currentChatId, title: "New conversation", messages });
   saveChats();
 }
+renderChatHistory();
 // Restore the repository from the conversation if an older chat predates repo persistence.
 if (!activeGithubRepo) {
   const previousRepoMessage = [...messages].reverse().find(item =>
@@ -87,7 +88,7 @@ function loadChats() {
     if (Array.isArray(legacy) && legacy.length) {
       const id = localStorage.getItem(CURRENT_CHAT_KEY) || "chat-migrated-" + Date.now().toString(36);
       const firstUser = legacy.find(item => item && item.role === "user");
-      return [{ id, title: firstUser ? String(firstUser.content).replace(/\\s+/g, " ").slice(0, 48) : "Previous conversation", updatedAt: Date.now(), messages: legacy.slice(-200) }];
+      return [{ id, title: firstUser ? String(firstUser.content).replace(/\s+/g, " ").slice(0, 48) : "Previous conversation", updatedAt: Date.now(), messages: legacy.slice(-200) }];
     }
   } catch {}
   return [];
@@ -444,7 +445,7 @@ function isProjectRelatedRequest(text) {
   return /\b(my|this|the)\s+(project|repo|repository|website|web app|app|game|codebase|code|script|file|site|github)\b|\b(github repo|source code|bug in|error in|console error|stack trace|commit|deploy|deployment)\b|\b(index\.html|app\.js|server\.js|styles?\.css|stylesheet|package\.json)\b|\b(css|stylesheet|style sheet|styling)\b|\b(debug|fix|edit|change|update|add|remove|implement|refactor|repair|patch|improve|enhance|upgrade|modernize)\b.{0,70}\b(code|script|function|file|app|website|game|repo|css|style|design|ui)\b/i.test(text);
 }
 
-// Hosted inference: the browser sends chat to a free public AI endpoint.
+// Local inference: the browser uses CodeMind's original local prototype.
 async function generateHostedAIReply(conversation, preferences, projectMemory, webResults, onProgress) {
   const hostedModel = window.CodeMindHostedModel;
   if (!hostedModel || typeof hostedModel.generate !== "function") {
@@ -614,7 +615,7 @@ async function sendMessage(text) {
     const data = {};
     data.reply = await generateHostedAIReply(preferenceMessages, preferenceContext, projectMemoryContext, webResults,
       message => { pending.querySelector(".typing").textContent = message || "Thinking…"; });
-    data.provider = "Cloudflare Workers AI";
+    data.provider = "CodeMind Original Local Engine";
     if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("The model returned an empty response.");
     const attachedSources = (Array.isArray(data.sources) ? data.sources : webResults).slice(0, 8).map(source => ({ title: String(source.title || source.url || "Source").slice(0, 180), url: String(source.url || "") })).filter(source => { try { const url = new URL(source.url); return url.protocol === "https:" || url.protocol === "http:"; } catch { return false; } });
     messages.push({ role: "assistant", content: data.reply.trim(), ...(attachedSources.length ? { sources: attachedSources } : {}) }); saveMessages();
