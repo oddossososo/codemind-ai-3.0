@@ -30,6 +30,11 @@
       <button class="side-link" id="scorerButton" data-workspace-tab="scorer"><span class="side-icon">◎</span> Scorer</button>
       <button class="side-link" id="preferencesButton" data-workspace-tab="preferences"><span class="side-icon">⚙</span> Preferences</button>
       <button class="side-link" id="guestInboxButton"><span class="side-icon">◉</span> Live chat</button>
+
+      <section class="chat-history" aria-label="Recent conversations">
+        <div class="chat-history-heading"><span>RECENT CHATS</span><button id="clearChatHistory" type="button" title="Delete all saved conversations" aria-label="Delete all saved conversations">···</button></div>
+        <div id="chatHistoryList" class="chat-history-list"></div>
+      </section>
       <div class="side-bottom">
         <div class="model-card">
           <div class="status-line" id="modelStatusLine"><span class="status-dot"></span> MODEL CONNECTION</div>
