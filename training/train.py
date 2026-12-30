@@ -192,11 +192,17 @@ def main():
 
         if rank == 0 and (step == 1 or step % 10 == 0):
             print(f"step={step}/{args.steps} train_loss={result['loss'].item():.4f} router={result['router_balance_loss'].item():.4f}")
-        if rank == 0 and args.eval_every > 0 and (step % args.eval_every == 0 or step == args.steps):
-            core = model.module if isinstance(model, DDP) else model
-            val_loss = evaluate(core, val_streams, categories, probabilities,
-                                args.batch_size, args.seq_len, device, args.eval_batches)
-            print(f"step={step} validation_loss={val_loss:.4f} perplexity={torch.exp(torch.tensor(val_loss)).item():.2f}")
+        should_evaluate = args.eval_every > 0 and (step % args.eval_every == 0 or step == args.steps)
+        if should_evaluate:
+            if distributed:
+                dist.barrier()
+            if rank == 0:
+                core = model.module if isinstance(model, DDP) else model
+                val_loss = evaluate(core, val_streams, categories, probabilities,
+                                    args.batch_size, args.seq_len, device, args.eval_batches)
+                print(f"step={step} validation_loss={val_loss:.4f} perplexity={torch.exp(torch.tensor(val_loss)).item():.2f}")
+            if distributed:
+                dist.barrier()
         if rank == 0 and args.save_every > 0 and step % args.save_every == 0:
             core = model.module if isinstance(model, DDP) else model
             torch.save({
