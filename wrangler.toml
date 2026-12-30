@@ -7,3 +7,18 @@ compatibility_date = "2026-12-29"
 binding = "API_KEYS_DB"
 database_name = "codemind-api-keys"
 database_id = "3b082b71-724c-45c9-91c1-fd95c57ffcb9"
+
+
+[[containers]]
+class_name = "CodeMindInferenceContainer"
+image = "./Dockerfile.inference"
+instance_type = { vcpu = 2, memory_mib = 6144, disk_mb = 12000 }
+max_instances = 1
+
+[[durable_objects.bindings]]
+name = "CODEMIND_INFERENCE"
+class_name = "CodeMindInferenceContainer"
+
+[[migrations]]
+tag = "v1-codemind-inference"
+new_sqlite_classes = [ "CodeMindInferenceContainer" ]
