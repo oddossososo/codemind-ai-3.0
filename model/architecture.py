@@ -218,6 +218,54 @@ class CodeMindMoE(nn.Module):
             ) + 0.01 * result["router_balance_loss"]
         return result
 
+    @torch.no_grad()
+    def generate(
+        self,
+        input_ids: torch.Tensor,
+        max_new_tokens: int = 128,
+        temperature: float = 0.8,
+        top_k: int = 40,
+        eos_token_id: int = 258,
+    ) -> torch.Tensor:
+        """Autoregressively sample tokens, feeding each prediction back as context.
+
+        Set temperature=0 for greedy decoding. The returned tensor includes the
+        original prompt followed by generated tokens.
+        """
+        if input_ids.ndim != 2 or input_ids.shape[0] < 1 or input_ids.shape[1] < 1:
+            raise ValueError("input_ids must have shape [batch, non-empty sequence]")
+        if max_new_tokens < 0:
+            raise ValueError("max_new_tokens cannot be negative")
+        if temperature < 0:
+            raise ValueError("temperature cannot be negative")
+        if top_k < 0:
+            raise ValueError("top_k cannot be negative")
+        if input_ids.shape[1] > self.config.max_seq_len:
+            input_ids = input_ids[:, -self.config.max_seq_len:]
+
+        was_training = self.training
+        self.eval()
+        generated = input_ids
+        try:
+            for _ in range(max_new_tokens):
+                context = generated[:, -self.config.max_seq_len:]
+                logits = self(context)["logits"][:, -1, :].float()
+                if temperature == 0:
+                    next_token = logits.argmax(dim=-1, keepdim=True)
+                else:
+                    logits = logits / temperature
+                    if top_k > 0 and top_k < logits.shape[-1]:
+                        threshold = torch.topk(logits, top_k, dim=-1).values[:, -1, None]
+                        logits = logits.masked_fill(logits < threshold, float("-inf"))
+                    probabilities = F.softmax(logits, dim=-1)
+                    next_token = torch.multinomial(probabilities, num_samples=1)
+                generated = torch.cat((generated, next_token), dim=1)
+                if eos_token_id is not None and torch.all(next_token == eos_token_id):
+                    break
+        finally:
+            self.train(was_training)
+        return generated
+
 
 if __name__ == "__main__":
     cfg = ModelConfig()
