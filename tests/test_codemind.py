@@ -12,6 +12,7 @@ from architecture import CodeMindMoE, ModelConfig, estimate_parameters
 from tokenizer import CodeMindTokenizer, VOCAB_SIZE
 from word_lexicon import WordLexicon
 from prepare_data import validate
+from train import build_token_streams, sample_batch
 
 
 class CodeMindModelTests(unittest.TestCase):
@@ -34,6 +35,22 @@ class CodeMindModelTests(unittest.TestCase):
         output["loss"].backward()
         self.assertIsNotNone(model.embedding.weight.grad)
         self.assertGreater(estimate_parameters(config), 0)
+
+    def test_packed_streams_have_train_and_validation_data(self):
+        tokenizer = CodeMindTokenizer()
+        pools = {
+            "natural_language": ["hello world", "how are you", "good morning"],
+            "general_intelligence": ["one plus one", "two plus two", "three plus three"],
+            "coding": ["print(1)", "print(2)", "print(3)"],
+            "geometry_dash": ["jump", "fly", "wave"],
+            "safety_refusal": ["stay safe", "ask an adult", "avoid danger"],
+        }
+        train, validation = build_token_streams(pools, tokenizer, 8, 7)
+        self.assertEqual(set(train), set(pools))
+        self.assertEqual(set(validation), set(pools))
+        self.assertTrue(all(len(tokens) > 1 for tokens in train.values()))
+        batch = sample_batch(train, list(train), [1, 1, 1, 1, 1], 2, 8, torch.device("cpu"))
+        self.assertEqual(tuple(batch.shape), (2, 8))
 
     def test_autoregressive_generation_appends_tokens(self):
         config = ModelConfig(vocab_size=VOCAB_SIZE, hidden_size=128, num_layers=1,
