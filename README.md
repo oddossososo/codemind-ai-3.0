@@ -42,3 +42,14 @@ The [Stage 1 LoRA guide](training/STAGE1_LORA.md) documents an optional Qwen-bas
 ## Data and safety
 
 Use reviewed, licensed datasets with source and license metadata. Keep held-out evaluation data separate. Never commit credentials, private personal data, model weights, or large datasets to the source repository.
+
+
+## Original model family
+
+CodeMind has three independently trainable architecture profiles: **Spark**
+(128 hidden, 2 layers, 4 experts), **Core** (192 hidden, 4 layers, 4 experts),
+and **Forge** (256 hidden, 6 layers, 8 experts). They are original model
+configurations, not pretrained foundation models. The Cloudflare Worker exposes
+their registry at `/models`; model checkpoints and live neural inference are
+not yet deployed. The website's current chat remains a separate local
+rules-and-retrieval prototype.
