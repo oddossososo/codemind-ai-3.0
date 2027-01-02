@@ -12,5 +12,11 @@ COPY cloudflare/inference/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY model/ /app/model/
 COPY cloudflare/inference/server.py /app/server.py
+
+# The checkpoints are downloaded by GitHub Actions before the image is built.
+# They are baked into the server image, so inference never downloads weights
+# from the browser or waits for an external model store.
+COPY checkpoints/ /models/
+
 EXPOSE 8080
 CMD ["python", "/app/server.py"]
