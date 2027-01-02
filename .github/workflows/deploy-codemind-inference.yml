@@ -35,7 +35,7 @@ jobs:
       - name: Download Spark checkpoint
         uses: actions/download-artifact@v4
         with:
-          name: codemind-spark-42
+          name: codemind-spark-${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || '42' }}
           run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -44,7 +44,7 @@ jobs:
       - name: Download Core checkpoint
         uses: actions/download-artifact@v4
         with:
-          name: codemind-core-42
+          name: codemind-core-${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || '42' }}
           run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -53,7 +53,7 @@ jobs:
       - name: Download Forge checkpoint
         uses: actions/download-artifact@v4
         with:
-          name: codemind-forge-42
+          name: codemind-forge-${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || '42' }}
           run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
