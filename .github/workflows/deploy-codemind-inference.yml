@@ -1,0 +1,83 @@
+name: Deploy CodeMind inference to Cloudflare
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful training run ID (defaults to the existing Spark/Core/Forge run)"
+        required: true
+        default: "52660714259"
+        type: string
+  workflow_run:
+    workflows: ["Train original CodeMind model"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: codemind-cloudflare-inference
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out matching source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Download Spark checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: codemind-spark-42
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: checkpoints/spark
+
+      - name: Download Core checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: codemind-core-42
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: checkpoints/core
+
+      - name: Download Forge checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: codemind-forge-42
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: checkpoints/forge
+
+      - name: Verify all three checkpoints
+        run: |
+          set -euo pipefail
+          for profile in spark core forge; do
+            test -s "checkpoints/$profile/final.pt"
+            echo "$profile: $(du -h "checkpoints/$profile/final.pt" | cut -f1)"
+          done
+
+      - name: Configure Cloudflare credentials
+        run: |
+          test -n "${{ secrets.CLOUDFLARE_API_TOKEN }}" || (echo "Missing CLOUDFLARE_API_TOKEN repository secret" && exit 1)
+          test -n "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" || (echo "Missing CLOUDFLARE_ACCOUNT_ID repository secret" && exit 1)
+
+      - name: Deploy weights inside Cloudflare Container image
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config wrangler.toml
+
+      - name: Report deployment
+        run: echo "CodeMind Spark, Core and Forge checkpoints were packaged into the Cloudflare inference image."
